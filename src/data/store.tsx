@@ -1,0 +1,286 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { onAuthChange, pullState, pushState, track } from '../lib/cloud';
+import { confidenceBuilder, levelFor } from './content';
+import { dayKey, streakFrom } from './dates';
+import type { AgeRange, AppState, FocusArea, Goal, GoalType, JournalEntry, Mood, Settings } from './types';
+
+const KEY = 'pathways:v1';
+
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+const initialState = (): AppState => ({
+  version: 1,
+  user: null,
+  goals: [],
+  journal: { id: uid(), userId: '', entries: [] },
+  pathways: [],
+  settings: { theme: 'forest', mode: 'auto', reminders: false, reminderHour: 8, reminderMinute: 0 },
+  activityDays: [],
+  sparkReads: [],
+  reactions: { liked: [], saved: [] },
+  xp: 0,
+  badges: [],
+});
+
+const XP = { spark: 5, goalCreated: 10, milestone: 10, goalCompleted: 50, journal: 15 } as const;
+
+function evaluateBadges(s: AppState): string[] {
+  const earned = new Set(s.badges);
+  const streak = streakFrom(s.activityDays);
+  const pw = s.pathways.find((p) => p.id === confidenceBuilder.id);
+  if (s.sparkReads.length > 0) earned.add('first-spark');
+  if (streak >= 3) earned.add('streak-3');
+  if (streak >= 7) earned.add('streak-7');
+  if (s.goals.length > 0) earned.add('goal-setter');
+  if (s.goals.some((g) => g.completedAt)) earned.add('goal-getter');
+  if (s.journal.entries.length > 0) earned.add('first-entry');
+  if (pw?.completedSteps.includes('speak-up')) earned.add('brave-voice');
+  if (pw && pw.completedSteps.length === confidenceBuilder.steps.length) earned.add('pathway-done');
+  return [...earned];
+}
+
+export type NewGoal = { name: string; type: GoalType; targetDate: string; milestones: string[] };
+export type NewEntry = { title: string; text: string; mood?: Mood; tags: string[]; prompt?: string };
+
+type Store = {
+  ready: boolean;
+  state: AppState;
+  streak: number;
+  level: ReturnType<typeof levelFor>;
+  completeOnboarding: (p: { firstName: string; ageRange: AgeRange; focus: FocusArea; goal?: NewGoal }) => void;
+  markSparkRead: () => void;
+  toggleReaction: (kind: 'liked' | 'saved', id: string) => void;
+  addGoal: (g: NewGoal) => string;
+  updateGoal: (id: string, patch: Partial<Pick<Goal, 'name' | 'type' | 'targetDate'>>) => void;
+  deleteGoal: (id: string) => void;
+  toggleMilestone: (goalId: string, milestoneId: string) => { goalCompleted: boolean };
+  addMilestone: (goalId: string, title: string) => void;
+  completeStep: (stepId: string) => { xp: number; newBadges: string[] };
+  addEntry: (e: NewEntry) => void;
+  deleteEntry: (id: string) => void;
+  setSettings: (patch: Partial<Settings>) => void;
+  resetAll: () => Promise<void>;
+  cloudUser: { uid: string; email: string | null } | null;
+};
+
+const StoreContext = createContext<Store | null>(null);
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<AppState>(initialState);
+  const [ready, setReady] = useState(false);
+  const [cloudUser, setCloudUser] = useState<Store['cloudUser']>(null);
+
+  // Load
+  useEffect(() => {
+    AsyncStorage.getItem(KEY)
+      .then((raw) => {
+        if (raw) {
+          const saved = JSON.parse(raw) as AppState;
+          setState({ ...initialState(), ...saved, settings: { ...initialState().settings, ...saved.settings } });
+        }
+      })
+      .catch(() => {})
+      .finally(() => setReady(true));
+    track('app_open');
+  }, []);
+
+  // Persist locally (and to the cloud when signed in)
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(() => {
+      AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
+      if (cloudUser) pushState(cloudUser.uid, state).catch(() => {});
+    }, 250);
+    return () => clearTimeout(t);
+  }, [state, ready, cloudUser]);
+
+  // Cloud account (only when Firebase is configured)
+  useEffect(
+    () =>
+      onAuthChange(async (u) => {
+        setCloudUser(u ? { uid: u.uid, email: u.email } : null);
+        if (u) {
+          const remote = await pullState(u.uid).catch(() => null);
+          if (remote?.user) setState((s) => (s.user ? s : remote));
+        }
+      }),
+    [],
+  );
+
+  const mutate = useCallback((fn: (draft: AppState) => void) => {
+    setState((prev) => {
+      const draft: AppState = JSON.parse(JSON.stringify(prev));
+      fn(draft);
+      const today = dayKey();
+      if (!draft.activityDays.includes(today)) draft.activityDays.push(today);
+      draft.badges = evaluateBadges(draft);
+      return draft;
+    });
+  }, []);
+
+  const addGoalTo = (d: AppState, g: NewGoal) => {
+    const id = uid();
+    d.goals.unshift({
+      id,
+      userId: d.user?.id ?? '',
+      name: g.name.trim(),
+      type: g.type,
+      startDate: new Date().toISOString(),
+      targetDate: g.targetDate,
+      milestones: g.milestones.filter((m) => m.trim()).map((m) => ({ id: uid(), title: m.trim(), done: false })),
+    });
+    d.xp += XP.goalCreated;
+    return id;
+  };
+
+  const store = useMemo<Store>(() => {
+    const streak = streakFrom(state.activityDays);
+    return {
+      ready,
+      state,
+      streak,
+      level: levelFor(state.xp),
+      cloudUser,
+      completeOnboarding: ({ firstName, ageRange, focus, goal }) => {
+        mutate((d) => {
+          const id = uid();
+          d.user = { id, firstName: firstName.trim(), ageRange, focus, createdAt: new Date().toISOString() };
+          d.journal.userId = id;
+          d.pathways = [
+            { id: confidenceBuilder.id, userId: id, title: confidenceBuilder.title, completedSteps: [], startedAt: new Date().toISOString() },
+          ];
+          if (goal) addGoalTo(d, goal);
+        });
+        track('onboarding_completed', { focus, ageRange, withGoal: Boolean(goal) });
+        if (goal) track('goal_created', { type: goal.type, source: 'onboarding' });
+      },
+      markSparkRead: () => {
+        if (state.sparkReads.includes(dayKey())) return;
+        mutate((d) => {
+          d.sparkReads.push(dayKey());
+          d.xp += XP.spark;
+        });
+        track('spark_viewed');
+      },
+      toggleReaction: (kind, id) => {
+        mutate((d) => {
+          const list = d.reactions[kind];
+          const i = list.indexOf(id);
+          if (i >= 0) list.splice(i, 1);
+          else list.push(id);
+        });
+        if (kind === 'liked') track('spark_liked', { id });
+      },
+      addGoal: (g) => {
+        let id = '';
+        mutate((d) => {
+          id = addGoalTo(d, g);
+        });
+        track('goal_created', { type: g.type, source: 'goals' });
+        return id;
+      },
+      updateGoal: (id, patch) =>
+        mutate((d) => {
+          const g = d.goals.find((x) => x.id === id);
+          if (g) Object.assign(g, patch);
+        }),
+      deleteGoal: (id) =>
+        mutate((d) => {
+          d.goals = d.goals.filter((g) => g.id !== id);
+        }),
+      toggleMilestone: (goalId, milestoneId) => {
+        const goal = state.goals.find((g) => g.id === goalId);
+        const willComplete =
+          !!goal &&
+          !goal.completedAt &&
+          goal.milestones.every((m) => (m.id === milestoneId ? !m.done : m.done));
+        mutate((d) => {
+          const g = d.goals.find((x) => x.id === goalId);
+          const m = g?.milestones.find((x) => x.id === milestoneId);
+          if (!g || !m) return;
+          m.done = !m.done;
+          d.xp += m.done ? XP.milestone : -XP.milestone;
+          const allDone = g.milestones.length > 0 && g.milestones.every((x) => x.done);
+          if (allDone && !g.completedAt) {
+            g.completedAt = new Date().toISOString();
+            d.xp += XP.goalCompleted;
+          } else if (!allDone && g.completedAt) {
+            g.completedAt = undefined;
+            d.xp -= XP.goalCompleted;
+          }
+        });
+        if (willComplete) track('goal_completed', { type: goal!.type });
+        return { goalCompleted: willComplete };
+      },
+      addMilestone: (goalId, title) =>
+        mutate((d) => {
+          const g = d.goals.find((x) => x.id === goalId);
+          if (!g || !title.trim()) return;
+          g.milestones.push({ id: uid(), title: title.trim(), done: false });
+          if (g.completedAt) {
+            g.completedAt = undefined;
+            d.xp -= XP.goalCompleted;
+          }
+        }),
+      completeStep: (stepId) => {
+        const step = confidenceBuilder.steps.find((s) => s.id === stepId);
+        const apply = (d: AppState) => {
+          let pw = d.pathways.find((p) => p.id === confidenceBuilder.id);
+          if (!pw) {
+            pw = { id: confidenceBuilder.id, userId: d.user?.id ?? '', title: confidenceBuilder.title, completedSteps: [], startedAt: new Date().toISOString() };
+            d.pathways.push(pw);
+          }
+          if (!step || pw.completedSteps.includes(stepId)) return;
+          pw.completedSteps.push(stepId);
+          pw.completedAt = { ...pw.completedAt, [stepId]: new Date().toISOString() };
+          d.xp += step.xp;
+        };
+        // Work out the newly earned badges up front for the celebration screen
+        // (React applies the state update later).
+        const preview: AppState = JSON.parse(JSON.stringify(state));
+        apply(preview);
+        const before = new Set(state.badges);
+        const newBadges = evaluateBadges(preview).filter((b) => !before.has(b));
+        mutate(apply);
+        track('pathway_step_completed', { pathway: confidenceBuilder.id, step: stepId });
+        return { xp: step?.xp ?? 0, newBadges };
+      },
+      addEntry: (e) => {
+        mutate((d) => {
+          const entry: JournalEntry = {
+            id: uid(),
+            journalId: d.journal.id,
+            title: e.title.trim() || 'Untitled reflection',
+            text: e.text.trim(),
+            createdAt: new Date().toISOString(),
+            tags: e.tags,
+            mood: e.mood,
+            prompt: e.prompt,
+          };
+          d.journal.entries.unshift(entry);
+          d.xp += XP.journal;
+        });
+        track('journal_entry_saved', { mood: e.mood ?? 'none', tags: e.tags.length });
+      },
+      deleteEntry: (id) =>
+        mutate((d) => {
+          d.journal.entries = d.journal.entries.filter((x) => x.id !== id);
+        }),
+      setSettings: (patch) =>
+        setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } })),
+      resetAll: async () => {
+        await AsyncStorage.removeItem(KEY);
+        setState(initialState());
+      },
+    };
+  }, [state, ready, cloudUser, mutate]);
+
+  return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
+}
+
+export function useStore() {
+  const s = useContext(StoreContext);
+  if (!s) throw new Error('useStore must be used inside StoreProvider');
+  return s;
+}
