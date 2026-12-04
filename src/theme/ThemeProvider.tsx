@@ -1,5 +1,5 @@
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { Appearance, Platform, useColorScheme } from 'react-native';
 import {
   categories,
   themes,
@@ -28,6 +28,12 @@ export function ThemeProvider({
   mode: ModePreference;
   children: ReactNode;
 }) {
+  // Push the in-app choice to the OS so native chrome (the Liquid Glass tab bar,
+  // alerts, keyboard) matches it. 'unspecified' hands control back to the system.
+  useEffect(() => {
+    if (Platform.OS !== 'web') Appearance.setColorScheme(mode === 'auto' ? 'unspecified' : mode);
+  }, [mode]);
+
   const system = useColorScheme();
   const resolved: Mode = mode === 'auto' ? (system === 'light' ? 'light' : 'dark') : mode;
   const value = useMemo<Theme>(

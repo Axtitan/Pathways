@@ -133,79 +133,81 @@ export default function Goals() {
   const overall = state.goals.length ? state.goals.reduce((s, g) => s + pctOf(g), 0) / state.goals.length : 0;
 
   return (
-    <View style={{ flex: 1 }}>
-      <Screen padBottom={110}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <T v="display" accessibilityRole="header">
-              My Goals
-            </T>
-            <T c="muted">
-              {active.length} active · {completed.length} completed
-            </T>
-          </View>
-          <ProgressRing value={overall} size={86} thickness={10}>
-            <T v="heading">{Math.round(overall * 100)}%</T>
-          </ProgressRing>
+    <Screen
+      padBottom={110}
+      footer={(bottomInset) => (
+        <Tappable
+          onPress={() => router.push('/goal/edit')}
+          accessibilityLabel="Add new goal"
+          style={{
+            position: 'absolute',
+            right: 24,
+            bottom: 20 + bottomInset,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            paddingHorizontal: 20,
+            paddingVertical: 16,
+            borderRadius: 20,
+            backgroundColor: colors.primary,
+            shadowColor: colors.primary,
+            shadowOpacity: 0.4,
+            shadowRadius: 18,
+            shadowOffset: { width: 0, height: 8 },
+            elevation: 6,
+          }}
+        >
+          <Icon name="plus" size={20} color={colors.onPrimary} />
+          <T v="bodyStrong" color={colors.onPrimary}>
+            New goal
+          </T>
+        </Tappable>
+      )}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <T v="display" accessibilityRole="header">
+            My Goals
+          </T>
+          <T c="muted">
+            {active.length} active · {completed.length} completed
+          </T>
         </View>
-        <Segmented
-          options={[
-            { key: 'active', label: 'Active' },
-            { key: 'done', label: 'Completed' },
-          ]}
-          value={tab}
-          onChange={setTab}
-        />
-        {list.length === 0 ? (
-          <Card style={{ alignItems: 'center', paddingVertical: 32, gap: 10 }}>
-            <Icon name={tab === 'active' ? 'target' : 'trophy'} size={36} color={colors.primary} />
-            <T v="heading" center>
-              {tab === 'active' ? 'No active goals yet' : 'Your wins will live here'}
-            </T>
-            <T v="label" c="muted" center>
-              {tab === 'active' ? 'Tap "New goal" to set something small you can start this week.' : 'Finish all milestones of a goal to complete it.'}
-            </T>
-          </Card>
-        ) : (
-          list.map((g) => (
-            <GoalCard
-              key={g.id}
-              goal={g}
-              expanded={open === g.id}
-              onToggle={() => {
-                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                setOpen(open === g.id ? null : g.id);
-              }}
-            />
-          ))
-        )}
-      </Screen>
-      <Tappable
-        onPress={() => router.push('/goal/edit')}
-        accessibilityLabel="Add new goal"
-        style={{
-          position: 'absolute',
-          right: 24,
-          bottom: 20,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-          paddingHorizontal: 20,
-          paddingVertical: 16,
-          borderRadius: 20,
-          backgroundColor: colors.primary,
-          shadowColor: colors.primary,
-          shadowOpacity: 0.4,
-          shadowRadius: 18,
-          shadowOffset: { width: 0, height: 8 },
-          elevation: 6,
-        }}
-      >
-        <Icon name="plus" size={20} color={colors.onPrimary} />
-        <T v="bodyStrong" color={colors.onPrimary}>
-          New goal
-        </T>
-      </Tappable>
-    </View>
+        <ProgressRing value={overall} size={86} thickness={10}>
+          <T v="heading">{Math.round(overall * 100)}%</T>
+        </ProgressRing>
+      </View>
+      <Segmented
+        options={[
+          { key: 'active', label: 'Active' },
+          { key: 'done', label: 'Completed' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {list.length === 0 ? (
+        <Card style={{ alignItems: 'center', paddingVertical: 32, gap: 10 }}>
+          <Icon name={tab === 'active' ? 'target' : 'trophy'} size={36} color={colors.primary} />
+          <T v="heading" center>
+            {tab === 'active' ? 'No active goals yet' : 'Your wins will live here'}
+          </T>
+          <T v="label" c="muted" center>
+            {tab === 'active' ? 'Tap "New goal" to set something small you can start this week.' : 'Finish all milestones of a goal to complete it.'}
+          </T>
+        </Card>
+      ) : (
+        list.map((g) => (
+          <GoalCard
+            key={g.id}
+            goal={g}
+            expanded={open === g.id}
+            onToggle={() => {
+              LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+              setOpen(open === g.id ? null : g.id);
+            }}
+          />
+        ))
+      )}
+    </Screen>
   );
 }

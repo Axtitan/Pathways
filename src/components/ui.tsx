@@ -12,12 +12,13 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '../theme/ThemeProvider';
 import { alpha, radius, type, type CategoryColor, type TypeVariant } from '../theme/tokens';
 import { Icon, type IconName } from './Icon';
+import { MIN_FLOATING_TAB_BAR, useFloatingTabBar } from './TabChrome';
 
 export const MAX_WIDTH = 520;
 
@@ -417,21 +418,36 @@ export function SectionHeader({ title, action, onAction }: { title: string; acti
 }
 
 /** Scrollable screen body with safe-area padding and a comfortable max width on web/tablets. */
-export function Screen({
-  children,
-  scroll = true,
-  padBottom = 32,
-  footer,
-}: {
+type ScreenProps = {
   children: ReactNode;
   scroll?: boolean;
   padBottom?: number;
-  footer?: ReactNode;
-}) {
+  /**
+   * Content pinned to the bottom of the screen. Pass a function to receive the
+   * height of anything floating over the bottom edge (the iOS Liquid Glass tab
+   * bar) so the footer can sit above it.
+   */
+  footer?: ReactNode | ((bottomInset: number) => ReactNode);
+};
+
+export function Screen(props: ScreenProps) {
+  const floating = useFloatingTabBar();
+  if (!floating) return <ScreenBody {...props} floating={false} />;
+  // A nested provider measures this screen's own native safe area, which on iOS
+  // includes the floating tab bar, so content can scroll underneath the glass.
+  return (
+    <SafeAreaProvider style={{ flex: 1 }}>
+      <ScreenBody {...props} floating />
+    </SafeAreaProvider>
+  );
+}
+
+function ScreenBody({ children, scroll = true, padBottom = 32, footer, floating }: ScreenProps & { floating: boolean }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const bottom = floating ? Math.max(insets.bottom, MIN_FLOATING_TAB_BAR) : 0;
   const inner = (
-    <View style={{ width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingHorizontal: 24, paddingTop: insets.top + 12, paddingBottom: padBottom, gap: 22 }}>
+    <View style={{ width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingHorizontal: 24, paddingTop: insets.top + 12, paddingBottom: padBottom + bottom, gap: 22 }}>
       {children}
     </View>
   );
@@ -444,7 +460,7 @@ export function Screen({
       ) : (
         inner
       )}
-      {footer}
+      {typeof footer === 'function' ? footer(bottom) : footer}
     </View>
   );
 }

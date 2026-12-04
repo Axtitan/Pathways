@@ -50,9 +50,9 @@ export default function Path() {
   return (
     <Screen
       padBottom={170}
-      footer={
+      footer={(bottomInset) => (
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border }}>
-          <View style={{ width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingHorizontal: 24, paddingVertical: 14, gap: 12 }}>
+          <View style={{ width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingHorizontal: 24, paddingTop: 14, paddingBottom: 14 + bottomInset, gap: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <T v="bodyStrong" c="primary">
                 {Math.round((done.length / steps.length) * 100)}%
@@ -69,7 +69,7 @@ export default function Path() {
             )}
           </View>
         </View>
-      }
+      )}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <T v="overline" color={cat.coral}>
