@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon';
 import { Bubble, Button, Card, Chip, MAX_WIDTH, ProgressBar, Screen, SectionHeader, T, tap } from '../../components/ui';
 import { comingSoonPathways, confidenceBuilder, levelFor, type PathwayStep } from '../../data/content';
 import { useStore } from '../../data/store';
+import { useSingleFlight } from '../../lib/useSingleFlight';
 import { useTheme } from '../../theme/ThemeProvider';
 import { alpha } from '../../theme/tokens';
 
@@ -43,6 +44,8 @@ export default function Path() {
     const { xp, newBadges } = completeStep(step.id);
     router.push({ pathname: '/celebrate', params: { kind: 'step', stepId: step.id, xp: String(xp), badges: newBadges.join(',') } });
   };
+  // A double-tap would otherwise open two celebration screens and log the step twice.
+  const [completeOnce, completing] = useSingleFlight(complete, 1000);
 
   return (
     <Screen
@@ -62,7 +65,7 @@ export default function Path() {
             {allDone ? (
               <Button label="Pathway complete! Reflect" icon="pencil" onPress={() => router.navigate('/(tabs)/journal')} />
             ) : (
-              <Button label={`Complete step ${done.length + 1}`} icon="check" onPress={complete} />
+              <Button label={`Complete step ${done.length + 1}`} icon="check" disabled={completing} onPress={completeOnce} />
             )}
           </View>
         </View>

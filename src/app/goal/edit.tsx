@@ -7,6 +7,7 @@ import { Icon } from '../../components/Icon';
 import { Button, IconButton, Screen, T, tap } from '../../components/ui';
 import { addDays, daysUntil, shortDate } from '../../data/dates';
 import { useStore } from '../../data/store';
+import { useSingleFlight } from '../../lib/useSingleFlight';
 import { goalTypeMeta, type GoalType } from '../../data/types';
 import { useTheme } from '../../theme/ThemeProvider';
 import { alpha } from '../../theme/tokens';
@@ -46,6 +47,7 @@ export default function EditGoal() {
     else addGoal({ name, type: kind, targetDate: target, milestones });
     goBack('/(tabs)/goals');
   };
+  const [saveOnce, saving] = useSingleFlight(save);
 
   return (
     <Screen>
@@ -148,7 +150,7 @@ export default function EditGoal() {
         </View>
       ) : null}
 
-      <Button label={existing ? 'Save changes' : 'Create goal'} icon={existing ? 'check' : 'plus'} disabled={!name.trim()} onPress={save} />
+      <Button label={existing ? 'Save changes' : 'Create goal'} icon={existing ? 'check' : 'plus'} disabled={!name.trim() || saving} onPress={saveOnce} />
     </Screen>
   );
 }

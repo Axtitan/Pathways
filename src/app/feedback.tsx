@@ -6,7 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Field } from '../components/Field';
 import { Icon, type IconName } from '../components/Icon';
 import { Button, MAX_WIDTH, T, tap } from '../components/ui';
+import { uid } from '../data/store';
 import { sendFeedback, track, type FeedbackInput } from '../lib/cloud';
+import { useSingleFlight } from '../lib/useSingleFlight';
 import { useTheme } from '../theme/ThemeProvider';
 import { alpha, type CategoryColor } from '../theme/tokens';
 
@@ -30,19 +32,27 @@ export default function Feedback() {
   }, [slide]);
 
   const submit = async () => {
+    const id = uid();
     const input = { kind, rating, message: message.trim() };
-    const cloud = await sendFeedback(input).catch(() => false);
+    const cloud = await sendFeedback(id, input).catch(() => false);
     if (!cloud) {
       // Keep it on-device until cloud is configured so nothing is lost.
       const raw = await AsyncStorage.getItem('pathways:feedback').catch(() => null);
-      const list = raw ? JSON.parse(raw) : [];
-      list.push({ ...input, createdAt: new Date().toISOString() });
+      let list: unknown[] = [];
+      try {
+        const parsed: unknown = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) list = parsed;
+      } catch {
+        // Corrupt queue: start a fresh one rather than failing the submit.
+      }
+      list.push({ id, ...input, createdAt: new Date().toISOString() });
       await AsyncStorage.setItem('pathways:feedback', JSON.stringify(list)).catch(() => {});
     }
     track('feedback_sent', { kind, rating });
     tap('success');
     setSent(true);
   };
+  const [submitOnce, sending] = useSingleFlight(submit);
 
   return (
     <View style={{ flex: 1, justifyContent: 'flex-end' }}>
@@ -129,7 +139,7 @@ export default function Feedback() {
                   {message.length} / 500
                 </T>
               </View>
-              <Button label="Send feedback" icon="send" disabled={!message.trim() && rating === 0} onPress={submit} />
+              <Button label={sending ? 'Sending…' : 'Send feedback'} icon="send" disabled={(!message.trim() && rating === 0) || sending} onPress={submitOnce} />
             </>
           )}
         </Animated.View>

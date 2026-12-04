@@ -7,6 +7,7 @@ import { Button, Card, Chip, Screen, SectionHeader, T, tap } from '../../compone
 import { promptForDay } from '../../data/content';
 import { relativeDay } from '../../data/dates';
 import { useStore } from '../../data/store';
+import { useSingleFlight } from '../../lib/useSingleFlight';
 import { moodMeta, type Mood } from '../../data/types';
 import { useTheme } from '../../theme/ThemeProvider';
 import { alpha } from '../../theme/tokens';
@@ -47,6 +48,7 @@ export default function Journal() {
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
   };
+  const [saveOnce, saving] = useSingleFlight(save);
 
   return (
     <Screen>
@@ -158,7 +160,7 @@ export default function Journal() {
           </T>
         </Card>
       ) : (
-        <Button label="Save entry" icon={null} disabled={!text.trim()} onPress={save} />
+        <Button label="Save entry" icon={null} disabled={!text.trim() || saving} onPress={saveOnce} />
       )}
 
       <SectionHeader title="Recent entries" action={entries.length ? `${entries.length} total` : undefined} />

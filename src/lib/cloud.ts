@@ -46,20 +46,25 @@ export async function pushState(uid: string, state: AppState) {
   await setDoc(doc(fb.db, 'users', uid), { ...state, updatedAt: serverTimestamp() });
 }
 
-export async function pullState(uid: string): Promise<AppState | null> {
+/** Returns the raw document. It's untrusted: callers must run it through `parseState`. */
+export async function pullState(uid: string): Promise<unknown> {
   const fb = getFirebase();
   if (!fb) return null;
   const snap = await getDoc(doc(fb.db, 'users', uid));
-  return snap.exists() ? (snap.data() as AppState) : null;
+  return snap.exists() ? snap.data() : null;
 }
 
 export type FeedbackInput = { kind: 'idea' | 'bug' | 'love'; rating: number; message: string };
 
-export async function sendFeedback(input: FeedbackInput) {
+/**
+ * `id` is generated once per submission on the device and used as the document
+ * id, so a retried request writes the same document instead of a duplicate.
+ */
+export async function sendFeedback(id: string, input: FeedbackInput) {
   const fb = getFirebase();
   if (!fb) return false;
   // Anonymous by design: no user id or email is attached.
-  await addDoc(collection(fb.db, 'feedback'), { ...input, createdAt: serverTimestamp() });
+  await setDoc(doc(fb.db, 'feedback', id), { ...input, createdAt: serverTimestamp() });
   return true;
 }
 

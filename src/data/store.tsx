@@ -1,11 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { onAuthChange, pullState, pushState, track } from '../lib/cloud';
+import { syncDailyReminder } from '../lib/reminders';
 import { confidenceBuilder, levelFor } from './content';
 import { dayKey, streakFrom } from './dates';
+import { parseState } from './validate';
 import type { AgeRange, AppState, FocusArea, Goal, GoalType, JournalEntry, Mood, Settings } from './types';
 
-const KEY = 'pathways:v1';
+/** Every AsyncStorage key the app writes starts with this, so a wipe can find them all. */
+const KEY_PREFIX = 'pathways:';
+const KEY = `${KEY_PREFIX}v1`;
+const BACKUP_KEY = `${KEY_PREFIX}unreadable-backup`;
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -74,11 +79,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Load
   useEffect(() => {
     AsyncStorage.getItem(KEY)
-      .then((raw) => {
-        if (raw) {
-          const saved = JSON.parse(raw) as AppState;
-          setState({ ...initialState(), ...saved, settings: { ...initialState().settings, ...saved.settings } });
+      .then(async (raw) => {
+        if (!raw) return;
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(raw);
+        } catch {
+          parsed = undefined;
         }
+        const result = parseState(parsed, initialState());
+        if (result.ok) {
+          setState(result.state);
+          return;
+        }
+        // Unreadable or from a newer app version: start fresh rather than crash,
+        // but keep the original so nothing is destroyed. "Delete all my data"
+        // still removes it (same prefix).
+        await AsyncStorage.setItem(BACKUP_KEY, raw).catch(() => {});
+        if (__DEV__) console.warn('[store] saved data could not be loaded:', result.reason);
       })
       .catch(() => {})
       .finally(() => setReady(true));
@@ -89,6 +107,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!ready) return;
     const t = setTimeout(() => {
+      // No profile means nothing worth keeping (fresh install, or just wiped):
+      // don't write an empty state back after "Delete all my data".
+      if (!state.user) {
+        AsyncStorage.removeItem(KEY).catch(() => {});
+        return;
+      }
       AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
       if (cloudUser) pushState(cloudUser.uid, state).catch(() => {});
     }, 250);
@@ -102,7 +126,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setCloudUser(u ? { uid: u.uid, email: u.email } : null);
         if (u) {
           const remote = await pullState(u.uid).catch(() => null);
-          if (remote?.user) setState((s) => (s.user ? s : remote));
+          // Cloud data gets the same validation as local data before it's used.
+          const result = remote == null ? null : parseState(remote, initialState());
+          if (result && !result.ok && __DEV__) console.warn('[store] cloud data rejected:', result.reason);
+          if (result?.ok && result.state.user) {
+            const cloud = result.state;
+            setState((s) => (s.user ? s : cloud));
+          }
         }
       }),
     [],
@@ -270,7 +300,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setSettings: (patch) =>
         setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } })),
       resetAll: async () => {
-        await AsyncStorage.removeItem(KEY);
+        // Erase every key the app owns (state, queued feedback, anything added
+        // later under the prefix), not just the main state key.
+        const keys = await AsyncStorage.getAllKeys().catch(() => [] as readonly string[]);
+        const ours = keys.filter((k) => k.startsWith(KEY_PREFIX));
+        await AsyncStorage.multiRemove(ours.length ? [...ours] : [KEY]).catch(() => AsyncStorage.removeItem(KEY));
+        await syncDailyReminder(false, 0, 0).catch(() => {});
         setState(initialState());
       },
     };
