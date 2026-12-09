@@ -1,5 +1,5 @@
 import { useLocalSearchParams, router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { LayoutAnimation, Pressable, View } from 'react-native';
 import { Field } from '../../components/Field';
 import { Icon } from '../../components/Icon';
@@ -8,12 +8,67 @@ import { promptForDay } from '../../data/content';
 import { relativeDay } from '../../data/dates';
 import { useStore } from '../../data/store';
 import { useSingleFlight } from '../../lib/useSingleFlight';
-import { moodMeta, type Mood } from '../../data/types';
+import { moodMeta, type JournalEntry, type Mood } from '../../data/types';
 import { useTheme } from '../../theme/ThemeProvider';
 import { alpha } from '../../theme/tokens';
 
 const tagOptions = ['confidence', 'school', 'friends', 'family', 'goals', 'career', 'gratitude'];
 const tagColors = ['coral', 'sky', 'pink', 'teal', 'lavender', 'sunshine', 'green'] as const;
+
+const JournalEntryRow = memo(function JournalEntryRow({
+  entry,
+  expanded,
+  onToggle,
+  onDelete,
+}: {
+  entry: JournalEntry;
+  expanded: boolean;
+  onToggle: (id: string) => void;
+  onDelete: (id: string) => void;
+}) {
+  const { colors, cat } = useTheme();
+  const meta = entry.mood ? moodMeta[entry.mood] : null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded }}
+      onPress={() => onToggle(entry.id)}
+    >
+      <Card style={{ flexDirection: 'row', gap: 14, alignItems: expanded ? 'flex-start' : 'center', padding: 14, borderRadius: 20 }}>
+        <View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: alpha(meta ? cat[meta.color] : colors.primary, 0.16), alignItems: 'center', justifyContent: 'center' }}>
+          <T style={{ fontSize: 22, lineHeight: 28 }}>{meta?.emoji ?? '📝'}</T>
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <T v="bodyStrong">{entry.title}</T>
+          <T v="caption" c="muted" numberOfLines={expanded ? undefined : 1}>
+            {relativeDay(entry.createdAt)} · {expanded ? '' : entry.text}
+          </T>
+          {expanded ? (
+            <>
+              {entry.prompt ? (
+                <T v="caption" color={cat.lavender}>
+                  {entry.prompt}
+                </T>
+              ) : null}
+              <T c="muted">{entry.text}</T>
+              {entry.tags.length ? (
+                <T v="caption" c="primary">
+                  {entry.tags.map((t) => `#${t}`).join('  ')}
+                </T>
+              ) : null}
+              <Pressable onPress={() => onDelete(entry.id)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
+                <Icon name="trash" size={14} color={cat.coral} />
+                <T v="caption" color={cat.coral}>
+                  Delete entry
+                </T>
+              </Pressable>
+            </>
+          ) : null}
+        </View>
+      </Card>
+    </Pressable>
+  );
+});
 
 export default function Journal() {
   const { colors, cat } = useTheme();
@@ -34,6 +89,11 @@ export default function Journal() {
 
   const prompt = customPrompt ?? promptForDay(offset);
   const entries = state.journal.entries;
+  const recentEntries = useMemo(() => entries.slice(0, 20), [entries]);
+  const toggleEntry = useCallback((id: string) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setOpen((cur) => (cur === id ? null : id));
+  }, []);
 
   const save = () => {
     if (!text.trim()) return;
@@ -225,54 +285,15 @@ export default function Journal() {
           </T>
         </Card>
       ) : (
-        entries.slice(0, 20).map((e) => {
-          const meta = e.mood ? moodMeta[e.mood] : null;
-          const expanded = open === e.id;
-          return (
-            <Pressable
-              key={e.id}
-              accessibilityRole="button"
-              accessibilityState={{ expanded }}
-              onPress={() => {
-                LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-                setOpen(expanded ? null : e.id);
-              }}
-            >
-              <Card style={{ flexDirection: 'row', gap: 14, alignItems: expanded ? 'flex-start' : 'center', padding: 14, borderRadius: 20 }}>
-                <View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: alpha(meta ? cat[meta.color] : colors.primary, 0.16), alignItems: 'center', justifyContent: 'center' }}>
-                  <T style={{ fontSize: 22, lineHeight: 28 }}>{meta?.emoji ?? '📝'}</T>
-                </View>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <T v="bodyStrong">{e.title}</T>
-                  <T v="caption" c="muted" numberOfLines={expanded ? undefined : 1}>
-                    {relativeDay(e.createdAt)} · {expanded ? '' : e.text}
-                  </T>
-                  {expanded ? (
-                    <>
-                      {e.prompt ? (
-                        <T v="caption" color={cat.lavender}>
-                          {e.prompt}
-                        </T>
-                      ) : null}
-                      <T c="muted">{e.text}</T>
-                      {e.tags.length ? (
-                        <T v="caption" c="primary">
-                          {e.tags.map((t) => `#${t}`).join('  ')}
-                        </T>
-                      ) : null}
-                      <Pressable onPress={() => deleteEntry(e.id)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 }}>
-                        <Icon name="trash" size={14} color={cat.coral} />
-                        <T v="caption" color={cat.coral}>
-                          Delete entry
-                        </T>
-                      </Pressable>
-                    </>
-                  ) : null}
-                </View>
-              </Card>
-            </Pressable>
-          );
-        })
+        recentEntries.map((e) => (
+          <JournalEntryRow
+            key={e.id}
+            entry={e}
+            expanded={open === e.id}
+            onToggle={toggleEntry}
+            onDelete={deleteEntry}
+          />
+        ))
       )}
     </Screen>
   );

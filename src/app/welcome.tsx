@@ -1,5 +1,5 @@
-import { router } from "expo-router";
-import { useEffect, useRef } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Animated, Easing, Platform, View } from "react-native";
 import { Logo } from "../components/Logo";
 import { Button, Patch, Screen, T } from "../components/ui";
@@ -10,7 +10,7 @@ import { alpha } from "../theme/tokens";
 const ORBIT_RADIUS = 124;
 const CONTAINER_SIZE = 280;
 
-function FloatingPatch({
+const FloatingPatch = memo(function FloatingPatch({
   icon,
   color,
   size = 44,
@@ -23,6 +23,7 @@ function FloatingPatch({
   wobbleDeg,
   wobbleDuration,
   counterSpin,
+  active,
 }: {
   icon: IconName;
   color: string;
@@ -36,6 +37,7 @@ function FloatingPatch({
   wobbleDeg: number;
   wobbleDuration: number;
   counterSpin: Animated.AnimatedInterpolation<string>;
+  active: boolean;
 }) {
   const radial = useRef(new Animated.Value(0)).current;
   const tangent = useRef(new Animated.Value(0)).current;
@@ -49,6 +51,7 @@ function FloatingPatch({
   const baseTop = CONTAINER_SIZE / 2 + ORBIT_RADIUS * sin - size / 2;
 
   useEffect(() => {
+    if (!active) return;
     const breathLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(radial, {
@@ -127,6 +130,7 @@ function FloatingPatch({
       wobbleLoop.stop();
     };
   }, [
+    active,
     radial,
     tangent,
     wobble,
@@ -186,10 +190,17 @@ function FloatingPatch({
       </Animated.View>
     </Animated.View>
   );
-}
+});
 
 export default function Welcome() {
   const { colors, cat, mode } = useTheme();
+  const [isFocused, setIsFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setIsFocused(true);
+      return () => setIsFocused(false);
+    }, []),
+  );
   const fade = useRef(new Animated.Value(0)).current;
   const orbit = useRef(new Animated.Value(0)).current;
 
@@ -199,6 +210,10 @@ export default function Welcome() {
       duration: 600,
       useNativeDriver: Platform.OS !== "web",
     }).start();
+  }, [fade]);
+
+  useEffect(() => {
+    if (!isFocused) return;
     orbit.setValue(0);
     const spin = Animated.loop(
       Animated.timing(orbit, {
@@ -210,7 +225,7 @@ export default function Welcome() {
     );
     spin.start();
     return () => spin.stop();
-  }, [fade, orbit]);
+  }, [isFocused, orbit]);
 
   const orbitSpin = orbit.interpolate({
     inputRange: [0, 1],
@@ -289,6 +304,7 @@ export default function Welcome() {
             wobbleDeg={7}
             wobbleDuration={8500}
             counterSpin={counterSpin}
+            active={isFocused}
           />
           <FloatingPatch
             icon="star"
@@ -303,6 +319,7 @@ export default function Welcome() {
             wobbleDeg={9}
             wobbleDuration={9800}
             counterSpin={counterSpin}
+            active={isFocused}
           />
           <FloatingPatch
             icon="target"
@@ -317,6 +334,7 @@ export default function Welcome() {
             wobbleDeg={8}
             wobbleDuration={7600}
             counterSpin={counterSpin}
+            active={isFocused}
           />
           <FloatingPatch
             icon="book"
@@ -331,6 +349,7 @@ export default function Welcome() {
             wobbleDeg={10}
             wobbleDuration={10500}
             counterSpin={counterSpin}
+            active={isFocused}
           />
           <FloatingPatch
             icon="megaphone"
@@ -345,6 +364,7 @@ export default function Welcome() {
             wobbleDeg={6}
             wobbleDuration={9100}
             counterSpin={counterSpin}
+            active={isFocused}
           />
         </Animated.View>
       </View>

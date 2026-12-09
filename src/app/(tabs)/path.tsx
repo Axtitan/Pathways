@@ -164,6 +164,9 @@ export default function Path() {
           showsHorizontalScrollIndicator={false}
           snapToInterval={cardW + 12}
           decelerationRate="fast"
+          initialNumToRender={3}
+          maxToRenderPerBatch={3}
+          windowSize={3}
           contentContainerStyle={{ paddingHorizontal: 24, gap: 12 }}
           getItemLayout={(_, index) => ({
             length: cardW + 12,

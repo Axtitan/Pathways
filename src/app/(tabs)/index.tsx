@@ -64,7 +64,7 @@ export default function Home() {
     const d = addDays(now, i);
     const key = dayKey(d);
     const isToday = i === 0;
-    const showedUp = isToday ? stepDoneToday || reflectedToday : true;
+    const showedUp = !isToday;
     return { key, letter: WEEKDAYS_SHORT[d.getDay()], showedUp, isToday, color: sashColors[i] };
   });
 

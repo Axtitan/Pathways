@@ -138,9 +138,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const clone = <T,>(v: T): T =>
+    typeof structuredClone === 'function' ? structuredClone(v) : JSON.parse(JSON.stringify(v));
+
   const mutate = useCallback((fn: (draft: AppState) => void) => {
     setState((prev) => {
-      const draft: AppState = JSON.parse(JSON.stringify(prev));
+      const draft = clone(prev);
       fn(draft);
       const today = dayKey();
       if (!draft.activityDays.includes(today)) draft.activityDays.push(today);
@@ -164,13 +167,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return id;
   };
 
+  const streak = useMemo(() => streakFrom(state.activityDays), [state.activityDays]);
+  const level = useMemo(() => levelFor(state.xp), [state.xp]);
+
   const store = useMemo<Store>(() => {
-    const streak = streakFrom(state.activityDays);
     return {
       ready,
       state,
       streak,
-      level: levelFor(state.xp),
+      level,
       cloudUser,
       completeOnboarding: ({ firstName, ageRange, focus, goal }) => {
         mutate((d) => {
