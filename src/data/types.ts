@@ -1,7 +1,7 @@
 // Data models — follow the brief (User, Goal, Journal, Journal Entry, Career Pathway).
 import type { CategoryColor, ModePreference, ThemeName } from '../theme/tokens';
 
-export type AgeRange = '13-15' | '16-18' | '19-21' | '22+';
+export type AgeRange = '13-15' | '16-18' | '19-24' | '25+';
 export type FocusArea = 'confidence' | 'career' | 'skill' | 'calm';
 
 export type User = {

@@ -36,7 +36,7 @@ export function Field({ label, multiline, style, ...rest }: TextInputProps & { l
             color: colors.text,
             backgroundColor: colors.surface,
             borderWidth: 1.5,
-            borderColor: focused ? colors.primary : colors.border,
+            borderColor: focused ? colors.text : colors.border,
             borderRadius: 16,
             paddingHorizontal: 16,
             paddingVertical: 14,

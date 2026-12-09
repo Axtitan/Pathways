@@ -54,7 +54,7 @@ export default function Journal() {
     <Screen>
       <View style={{ gap: 4 }}>
         <T v="display" accessibilityRole="header">
-          Reflect &amp; Grow
+          Journal
         </T>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Icon name="lock" size={14} color={colors.muted} />
@@ -64,9 +64,23 @@ export default function Journal() {
         </View>
       </View>
 
-      <Card tint={cat.lavender} tintOpacity={0.1} borderColor={alpha(cat.lavender, 0.4)} style={{ padding: 20, borderRadius: 24 }}>
+      <View
+        style={{
+          backgroundColor: colors.inkBg,
+          borderRadius: 24,
+          padding: 20,
+          gap: 16,
+          borderWidth: 1,
+          borderColor: colors.border,
+        }}
+      >
+        <T v="quote" color={colors.inkText}>
+          {prompt}
+        </T>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Chip label={customPrompt ? 'Pathway reflection' : "Today's prompt"} color={cat.lavender} icon="sparkle" />
+          <T v="caption" color={colors.inkMuted}>
+            {customPrompt ? 'Pathway reflection' : "Today's prompt"}
+          </T>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Show another prompt"
@@ -76,22 +90,29 @@ export default function Journal() {
               setCustomPrompt(undefined);
               setOffset((o) => o + 1);
             }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              borderRadius: 99,
+              backgroundColor: alpha(colors.inkMuted, 0.14),
+            }}
           >
-            <Icon name="refresh" size={14} color={cat.lavender} />
-            <T v="caption" color={cat.lavender}>
+            <Icon name="refresh" size={13} color={colors.inkText} />
+            <T v="caption" color={colors.inkText}>
               New prompt
             </T>
           </Pressable>
         </View>
-        <T v="quote">{prompt}</T>
-      </Card>
+      </View>
 
       <View style={{ gap: 10 }}>
         <T v="label" c="muted">
           How are you feeling?
         </T>
-        <View style={{ flexDirection: 'row', gap: 8 }} accessibilityRole="radiogroup">
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }} accessibilityRole="radiogroup">
           {(Object.keys(moodMeta) as Mood[]).map((m) => {
             const meta = moodMeta[m];
             const c = cat[meta.color];
@@ -106,9 +127,36 @@ export default function Journal() {
                   tap();
                   setMood(sel ? undefined : m);
                 }}
-                style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: 18, backgroundColor: sel ? alpha(c, 0.18) : colors.surface, borderWidth: sel ? 2 : 1, borderColor: sel ? c : colors.border, transform: [{ scale: sel ? 1.04 : 1 }] }}
+                style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 4 }}
               >
-                <T style={{ fontSize: 24, lineHeight: 30 }}>{meta.emoji}</T>
+                <View
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 22,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: sel ? c : 'transparent',
+                    borderWidth: sel ? 0 : 1.5,
+                    borderStyle: sel ? 'solid' : 'dashed',
+                    borderColor: colors.border,
+                  }}
+                >
+                  {sel ? (
+                    <View
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 18,
+                        borderWidth: 1,
+                        borderStyle: 'dashed',
+                        borderColor: alpha(colors.bg, 0.35),
+                      }}
+                    />
+                  ) : (
+                    <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: c }} />
+                  )}
+                </View>
                 <T v="caption" color={sel ? c : colors.muted}>
                   {meta.label}
                 </T>
@@ -138,9 +186,14 @@ export default function Journal() {
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: sel }}
                 onPress={() => setTags((all) => (sel ? all.filter((x) => x !== t) : [...all, t]))}
-                style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 99, backgroundColor: sel ? alpha(c, 0.18) : 'transparent', borderWidth: 1, borderColor: sel ? c : colors.border, borderStyle: sel ? 'solid' : 'dashed' }}
+                style={{
+                  paddingHorizontal: 11,
+                  paddingVertical: 6,
+                  borderRadius: 99,
+                  backgroundColor: sel ? c : colors.surface2,
+                }}
               >
-                <T v="caption" color={sel ? c : colors.muted}>
+                <T v="caption" color={sel ? colors.bg : colors.muted}>
                   #{t}
                 </T>
               </Pressable>

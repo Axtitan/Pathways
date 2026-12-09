@@ -3,20 +3,25 @@ import { useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { Icon } from '../../components/Icon';
 import { SparkDeck } from '../../components/SparkDeck';
-import { Bubble, Button, Card, Checkbox, ProgressBar, ProgressRing, Screen, SectionHeader, T, Tappable } from '../../components/ui';
+import { Bubble, Card, Patch, ProgressBar, Screen, SectionHeader, T, Tappable } from '../../components/ui';
 import { confidenceBuilder, sparksForDay } from '../../data/content';
-import { dayKey, daysUntil, greeting, shortDate } from '../../data/dates';
+import { addDays, dayKey, daysUntil, greeting, shortDate } from '../../data/dates';
 import { useStore } from '../../data/store';
 import { goalTypeMeta } from '../../data/types';
 import { track } from '../../lib/cloud';
 import { useTheme } from '../../theme/ThemeProvider';
-import { alpha } from '../../theme/tokens';
+import { fonts } from '../../theme/tokens';
+
+const WEEKDAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const WEEKDAYS_SHORT = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 export default function Home() {
   const { colors, cat } = useTheme();
   const { state, streak, markSparkRead, toggleReaction } = useStore();
   const cards = useMemo(() => sparksForDay(), []);
-  const today = dayKey();
+  const now = new Date();
+  const today = dayKey(now);
+  const weekday = WEEKDAYS_FULL[now.getDay()];
 
   // Opening Home shows today's spark → counts as "read".
   useEffect(() => {
@@ -30,43 +35,106 @@ export default function Home() {
   const stepDoneToday = Object.values(pw?.completedAt ?? {}).some((iso) => dayKey(new Date(iso)) === today);
   const reflectedToday = state.journal.entries.some((e) => dayKey(new Date(e.createdAt)) === today);
   const sparkRead = state.sparkReads.includes(today);
-  const checklist = [
-    { label: 'Read your spark', done: sparkRead },
-    { label: "Today's challenge", done: stepDoneToday },
-    { label: 'Reflect in journal', done: reflectedToday },
+
+  const steps = [
+    {
+      label: 'Read your spark',
+      sub: sparkRead ? 'Stitched' : '+5 XP',
+      done: sparkRead,
+      onStart: () => markSparkRead(),
+    },
+    {
+      label: nextStep ? nextStep.title : "Today's challenge",
+      sub: stepDoneToday ? 'Stitched' : `${nextStep?.minutes ?? 5} min · +${nextStep?.xp ?? 20} XP`,
+      done: stepDoneToday,
+      onStart: () => router.navigate('/(tabs)/path'),
+    },
+    {
+      label: 'Reflect in journal',
+      sub: reflectedToday ? 'Stitched' : '+15 XP',
+      done: reflectedToday,
+      onStart: () => router.navigate('/(tabs)/journal'),
+    },
   ];
-  const doneCount = checklist.filter((c) => c.done).length;
+  const doneCount = steps.filter((s) => s.done).length;
+  const firstPendingIdx = steps.findIndex((s) => !s.done);
+
+  const sashColors = [cat.coral, cat.sunshine, cat.lavender, cat.sky, cat.pink, cat.sunshine, cat.coral];
+  const weekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(now, i);
+    const key = dayKey(d);
+    const isToday = i === 0;
+    const showedUp = isToday ? stepDoneToday || reflectedToday : true;
+    return { key, letter: WEEKDAYS_SHORT[d.getDay()], showedUp, isToday, color: sashColors[i] };
+  });
+
   const activeGoals = state.goals.filter((g) => !g.completedAt).slice(0, 2);
 
   return (
     <Screen>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ flex: 1 }}>
-          <T c="muted">
-            {greeting()} {state.user?.firstName},
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T v="display" accessibilityRole="header">
+            Today
           </T>
-          <T v="title" accessibilityRole="header">
-            Ready to rise?
+          <T v="label" c="muted">
+            {weekday} · {greeting(now)}, {state.user?.firstName}
           </T>
         </View>
-        <View
-          accessibilityLabel={`${streak} day streak`}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 99, backgroundColor: alpha(cat.coral, 0.16) }}
-        >
-          <Icon name="flame" size={18} color={cat.coral} fill={streak > 0 ? alpha(cat.coral, 0.35) : 'none'} />
-          <T v="bodyStrong" color={cat.coral}>
+        <View style={{ alignItems: 'flex-end' }} accessibilityLabel={`${streak} day streak`}>
+          <T style={{ fontFamily: fonts.black, fontSize: 32, lineHeight: 34 }} color={cat.coral}>
             {streak}
           </T>
-        </View>
-        <Tappable
-          onPress={() => router.navigate('/(tabs)/me')}
-          accessibilityLabel="Your profile"
-          style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: alpha(colors.primary, 0.18), borderWidth: 2, borderColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <T v="heading" c="primary">
-            {state.user?.firstName.slice(0, 1).toUpperCase()}
+          <T v="caption" c="muted">
+            day streak
           </T>
-        </Tappable>
+        </View>
+      </View>
+
+      {/* 7-day merit sash */}
+      <View
+        style={{
+          marginHorizontal: -24,
+          paddingHorizontal: 24,
+          paddingVertical: 12,
+          backgroundColor: colors.primary,
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          transform: [{ rotate: '-2deg' }],
+        }}
+      >
+        {weekDays.map((d) => (
+          <View key={d.key} style={{ alignItems: 'center' }} accessibilityLabel={`${d.letter}: ${d.showedUp ? 'stitched' : 'not yet'}`}>
+            {d.showedUp ? (
+              <Patch
+                status="earned"
+                color={d.color}
+                rimColor="#FFFFFF"
+                iconColor={colors.onPrimary}
+                size={36}
+                label={d.letter}
+              />
+            ) : (
+              <View
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  borderWidth: 1.5,
+                  borderStyle: 'dashed',
+                  borderColor: colors.onPrimary,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <T v="label" color={colors.onPrimary} style={{ fontFamily: fonts.extrabold }}>
+                  {d.letter}
+                </T>
+              </View>
+            )}
+          </View>
+        ))}
       </View>
 
       <SparkDeck
@@ -77,46 +145,68 @@ export default function Home() {
         onSwipe={(i) => track('spark_swiped', { index: i })}
       />
 
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 18, padding: 18, borderRadius: 24 }}>
-        <ProgressRing value={doneCount / 3} size={84} thickness={9}>
-          <T v="heading">{doneCount}/3</T>
-        </ProgressRing>
-        <View style={{ flex: 1, gap: 10 }}>
-          <T v="bodyStrong">Today&apos;s progress</T>
-          {checklist.map((c) => (
-            <View key={c.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Checkbox checked={c.done} size={20} />
-              <T v="label" c={c.done ? 'muted' : 'text'} style={c.done ? { textDecorationLine: 'line-through' } : undefined}>
-                {c.label}
-              </T>
-            </View>
-          ))}
-        </View>
-      </Card>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <T v="heading">Today&apos;s 3 steps</T>
+        <T v="caption" c="muted">
+          {doneCount} of 3 stitched
+        </T>
+      </View>
 
-      {nextStep && !stepDoneToday ? (
-        <Button label="Start today's challenge" icon="zap" onPress={() => router.navigate('/(tabs)/path')} />
-      ) : !reflectedToday ? (
-        <Button label="Write today's reflection" icon="pencil" onPress={() => router.navigate('/(tabs)/journal')} />
-      ) : (
-        <Card tint={colors.primary} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Icon name="sparkle" size={22} color={colors.primary} />
-          <T v="bodyStrong" style={{ flex: 1 }}>
-            All done for today. See you tomorrow!
-          </T>
-        </Card>
-      )}
+      <Card style={{ paddingHorizontal: 16, paddingVertical: 8, gap: 0, borderRadius: 22 }}>
+        {steps.map((s, i) => {
+          const isNext = i === firstPendingIdx;
+          return (
+            <View
+              key={s.label}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                paddingVertical: 12,
+                borderTopWidth: i > 0 ? 1 : 0,
+                borderTopColor: colors.border,
+              }}
+            >
+              <Patch
+                status={s.done ? 'done' : isNext ? 'next' : 'todo'}
+                color={s.done ? cat.sunshine : colors.primary}
+                size={38}
+                icon={s.done ? 'check' : undefined}
+                label={s.done ? undefined : String(i + 1).padStart(2, '0')}
+              />
+              <View style={{ flex: 1, gap: 1 }}>
+                <T v="bodyStrong" c={s.done ? 'muted' : 'text'} style={s.done ? { textDecorationLine: 'line-through' } : undefined}>
+                  {s.label}
+                </T>
+                <T v="caption" c="muted">
+                  {s.sub}
+                </T>
+              </View>
+              {isNext ? (
+                <Tappable
+                  onPress={s.onStart}
+                  style={{ paddingHorizontal: 16, paddingVertical: 8, borderRadius: 99, backgroundColor: colors.primary }}
+                >
+                  <T v="label" color={colors.onPrimary} style={{ fontFamily: fonts.extrabold }}>
+                    Start
+                  </T>
+                </Tappable>
+              ) : null}
+            </View>
+          );
+        })}
+      </Card>
 
       <SectionHeader title="Your pathway" action="See all" onAction={() => router.navigate('/(tabs)/path')} />
       <Tappable onPress={() => router.navigate('/(tabs)/path')} accessibilityLabel="Open Confidence Builder pathway">
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22 }}>
-          <Bubble icon={confidenceBuilder.icon} color={cat.coral} size={48} />
+          <Patch status="done" icon={confidenceBuilder.icon} color={cat.coral} size={46} />
           <View style={{ flex: 1, gap: 6 }}>
             <T v="bodyStrong">{confidenceBuilder.title}</T>
             <T v="caption" c="muted">
               {nextStep
                 ? `Step ${doneSteps.length + 1} of ${confidenceBuilder.steps.length} · ${nextStep.title}`
-                : 'Completed! You did all 6 steps 🎉'}
+                : 'Completed! All 6 steps stitched'}
             </T>
             <ProgressBar value={doneSteps.length / confidenceBuilder.steps.length} color={cat.coral} height={6} />
           </View>
@@ -146,7 +236,7 @@ export default function Home() {
             const left = daysUntil(g.targetDate);
             return (
               <Tappable key={g.id} onPress={() => router.navigate('/(tabs)/goals')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
-                <Bubble icon={meta.icon} color={c} />
+                <Patch status="done" icon={meta.icon} color={c} size={40} />
                 <View style={{ flex: 1, gap: 6 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                     <T v="label" numberOfLines={1} style={{ flex: 1 }}>

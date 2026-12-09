@@ -10,13 +10,14 @@ import { useStore } from '../../data/store';
 import { useSingleFlight } from '../../lib/useSingleFlight';
 import { goalTypeMeta, type GoalType } from '../../data/types';
 import { useTheme } from '../../theme/ThemeProvider';
-import { alpha } from '../../theme/tokens';
 
 const horizons = [
+  { label: '1 week', days: 7 },
   { label: '2 weeks', days: 14 },
   { label: '1 month', days: 30 },
   { label: '3 months', days: 90 },
   { label: '6 months', days: 180 },
+  { label: '1 year', days: 365 },
 ];
 
 function confirm(message: string, onYes: () => void) {
@@ -53,7 +54,7 @@ export default function EditGoal() {
     <Screen>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <IconButton icon="x" label="Close" onPress={() => goBack('/(tabs)/goals')} />
-        <T v="heading">{existing ? 'Edit goal' : 'New goal'}</T>
+        <T v="title">{existing ? 'Edit goal' : 'New goal'}</T>
         {existing ? (
           <IconButton
             icon="trash"
@@ -88,10 +89,20 @@ export default function EditGoal() {
                 accessibilityRole="radio"
                 accessibilityState={{ selected: sel }}
                 onPress={() => { tap(); setKind(t); }}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 99, borderWidth: 1.5, borderColor: sel ? c : colors.border, backgroundColor: sel ? alpha(c, 0.16) : 'transparent' }}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 6,
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  borderRadius: 99,
+                  borderWidth: 1.5,
+                  borderColor: sel ? c : colors.border,
+                  backgroundColor: sel ? c : colors.surface,
+                }}
               >
-                <Icon name={m.icon} size={16} color={c} />
-                <T v="label" color={sel ? c : colors.text}>
+                <Icon name={m.icon} size={16} color={sel ? colors.bg : c} />
+                <T v="label" color={sel ? colors.bg : colors.text}>
                   {m.label}
                 </T>
               </Pressable>
@@ -104,7 +115,7 @@ export default function EditGoal() {
         <T v="label" c="muted">
           Target date · {shortDate(target)} ({Math.max(0, daysUntil(target))} days)
         </T>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {horizons.map((h) => {
             const iso = addDays(new Date(), h.days).toISOString();
             const sel = Math.abs(daysUntil(target) - h.days) <= 1;
@@ -114,9 +125,18 @@ export default function EditGoal() {
                 accessibilityRole="radio"
                 accessibilityState={{ selected: sel }}
                 onPress={() => { tap(); setTarget(iso); }}
-                style={{ flex: 1, paddingVertical: 12, borderRadius: 14, alignItems: 'center', borderWidth: 1.5, borderColor: sel ? colors.primary : colors.border, backgroundColor: sel ? alpha(colors.primary, 0.16) : colors.surface }}
+                style={{
+                  flexBasis: '31%',
+                  flexGrow: 1,
+                  paddingVertical: 12,
+                  borderRadius: 99,
+                  alignItems: 'center',
+                  borderWidth: 1.5,
+                  borderColor: sel ? colors.text : colors.border,
+                  backgroundColor: sel ? colors.text : colors.surface,
+                }}
               >
-                <T v="label" color={sel ? colors.primary : colors.text}>
+                <T v="label" color={sel ? colors.bg : colors.text}>
                   {h.label}
                 </T>
               </Pressable>

@@ -4,9 +4,9 @@ import type { SparkCard } from '../data/content';
 import { useTheme } from '../theme/ThemeProvider';
 import { alpha } from '../theme/tokens';
 import { Icon } from './Icon';
-import { Chip, T, tap } from './ui';
+import { T, tap } from './ui';
 
-const kindLabel = { quote: "TODAY'S SPARK", affirmation: 'AFFIRMATION', advice: 'MINI ADVICE' } as const;
+const kindLabel = { quote: 'Quote', affirmation: 'Affirmation', advice: 'Mini advice' } as const;
 
 export function SparkDeck({
   cards,
@@ -25,7 +25,6 @@ export function SparkDeck({
   const [index, setIndex] = useState(0);
   const pos = useRef(new Animated.ValueXY()).current;
   const native = Platform.OS !== 'web';
-  const accent = [colors.primary, cat.lavender, cat.sky];
 
   const advance = (dir: 1 | -1) => {
     Animated.timing(pos, { toValue: { x: dir * 420, y: 0 }, duration: 220, useNativeDriver: native }).start(() => {
@@ -54,54 +53,44 @@ export function SparkDeck({
   );
 
   const card = cards[index];
-  const color = accent[index % accent.length];
   const rotate = pos.x.interpolate({ inputRange: [-300, 0, 300], outputRange: ['-8deg', '0deg', '8deg'] });
   const isLiked = liked.includes(card.id);
   const isSaved = saved.includes(card.id);
 
   return (
-    <View style={{ height: 290 }}>
+    <View style={{ height: 266 }}>
       {/* stacked cards behind for the swipe affordance */}
-      <View style={{ position: 'absolute', left: 24, right: 24, bottom: 0, height: 40, borderRadius: 24, backgroundColor: colors.surface2 }} />
-      <View style={{ position: 'absolute', left: 12, right: 12, bottom: 10, height: 40, borderRadius: 26, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }} />
+      <View style={{ position: 'absolute', left: 22, right: 22, bottom: 0, height: 36, borderRadius: 24, backgroundColor: alpha(colors.inkBg, 0.25) }} />
+      <View style={{ position: 'absolute', left: 11, right: 11, bottom: 8, height: 36, borderRadius: 26, backgroundColor: alpha(colors.inkBg, 0.52) }} />
       <Animated.View
         {...responder.panHandlers}
         accessibilityLabel={`${kindLabel[card.kind]}: ${card.text}${card.author ? ` by ${card.author}` : ''}. Swipe for the next card.`}
         style={{
-          height: 270,
-          borderRadius: 28,
+          height: 248,
+          borderRadius: 26,
           padding: 22,
           gap: 14,
-          backgroundColor: colors.surface,
-          borderWidth: 1,
-          borderColor: alpha(color, 0.4),
+          backgroundColor: colors.inkBg,
           overflow: 'hidden',
           transform: [{ translateX: pos.x }, { rotate }],
         }}
       >
-        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: alpha(color, 0.08) }} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Chip label={kindLabel[card.kind]} color={color} icon="sparkle" />
-          <T v="label" c="muted">
-            {index + 1} / {cards.length}
-          </T>
-        </View>
-        <View style={{ flex: 1, justifyContent: 'center', gap: 8 }}>
-          <T v="quote" style={{ fontSize: card.text.length > 90 ? 19 : 22, lineHeight: card.text.length > 90 ? 26 : 30 }}>
-            {card.kind === 'quote' ? `“${card.text}”` : card.text} {card.emoji}
+        <View style={{ flex: 1, justifyContent: 'center', gap: 10 }}>
+          <T v="quote" color={colors.inkText} style={{ fontSize: card.text.length > 90 ? 19 : 22, lineHeight: card.text.length > 90 ? 25 : 28 }}>
+            {card.kind === 'quote' ? `“${card.text}”` : card.text}
           </T>
           {card.author ? (
-            <T v="label" c="muted">
+            <T v="label" color={colors.inkMuted}>
               {card.author}
             </T>
           ) : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
           <Pressable accessibilityRole="button" accessibilityLabel={isLiked ? 'Unlike' : 'Like'} hitSlop={8} onPress={() => { tap(); onReact('liked', card.id); }}>
-            <Icon name="heart" size={22} color={isLiked ? cat.pink : colors.muted} fill={isLiked ? cat.pink : 'none'} />
+            <Icon name="heart" size={20} color={isLiked ? cat.pink : colors.inkMuted} fill={isLiked ? cat.pink : 'none'} />
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={isSaved ? 'Remove from saved' : 'Save'} hitSlop={8} onPress={() => { tap(); onReact('saved', card.id); }}>
-            <Icon name="bookmark" size={22} color={isSaved ? colors.primary : colors.muted} fill={isSaved ? colors.primary : 'none'} />
+            <Icon name="bookmark" size={20} color={isSaved ? colors.primary : colors.inkMuted} fill={isSaved ? colors.primary : 'none'} />
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -109,16 +98,18 @@ export function SparkDeck({
             hitSlop={8}
             onPress={() => Share.share({ message: `${card.text}${card.author ? ` — ${card.author}` : ''} (via Pathways)` }).catch(() => {})}
           >
-            <Icon name="share" size={22} color={colors.muted} />
+            <Icon name="share" size={20} color={colors.inkMuted} />
           </Pressable>
           <View style={{ flex: 1 }} />
-          <Pressable accessibilityRole="button" accessibilityLabel="Next card" onPress={() => advance(-1)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }} hitSlop={8}>
-            {cards.map((c, i) => (
-              <View key={c.id} style={{ width: i === index ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === index ? color : colors.border }} />
-            ))}
-            <T v="caption" c="muted" style={{ marginLeft: 4 }}>
-              Swipe
+          <Pressable accessibilityRole="button" accessibilityLabel="Next card" onPress={() => advance(-1)} style={{ alignItems: 'flex-end', gap: 4 }} hitSlop={8}>
+            <T v="caption" color={colors.inkMuted}>
+              {kindLabel[card.kind]} · {index + 1} of {cards.length}
             </T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              {cards.map((c, i) => (
+                <View key={c.id} style={{ width: i === index ? 16 : 6, height: 5, borderRadius: 3, backgroundColor: i === index ? colors.inkText : colors.inkMuted, opacity: i === index ? 1 : 0.35 }} />
+              ))}
+            </View>
           </Pressable>
         </View>
       </Animated.View>

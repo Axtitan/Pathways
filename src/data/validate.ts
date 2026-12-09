@@ -26,7 +26,7 @@ const migrations: Record<number, (data: Record<string, unknown>) => Record<strin
   0: (d) => ({ ...d, version: 1 }),
 };
 
-const AGE_RANGES: readonly AgeRange[] = ['13-15', '16-18', '19-21', '22+'];
+const AGE_RANGES: readonly AgeRange[] = ['13-15', '16-18', '19-24', '25+'];
 const FOCUS: readonly FocusArea[] = ['confidence', 'career', 'skill', 'calm'];
 const GOAL_TYPES: readonly GoalType[] = ['fitness', 'career', 'learning', 'wellbeing', 'money', 'creative'];
 const MOODS: readonly Mood[] = ['great', 'good', 'okay', 'low', 'stressed'];
@@ -55,7 +55,9 @@ function user(v: unknown): User | null {
   if (!isObj(v)) return null;
   const id = str(v.id, 64);
   const firstName = str(v.firstName, MAX.name)?.trim();
-  const ageRange = oneOf(v.ageRange, AGE_RANGES);
+  const ageRange =
+    oneOf(v.ageRange, AGE_RANGES) ??
+    (v.ageRange === '19-21' ? '19-24' : v.ageRange === '22+' ? '25+' : undefined);
   // Never guess an age: without a valid range the age gate has to run again.
   if (!id || !firstName || !ageRange) return null;
   return {
