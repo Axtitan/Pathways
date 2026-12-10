@@ -2,11 +2,14 @@
 // is not configured, so screens can call them unconditionally.
 import {
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
   onAuthStateChanged,
+  signInWithPopup,
   signInWithEmailAndPassword,
   signOut as fbSignOut,
   type User as FbUser,
 } from 'firebase/auth';
+import { Platform } from 'react-native';
 import { addDoc, collection, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import type { AppState } from '../data/types';
 import { firebaseEnabled, getFirebase } from './firebase';
@@ -32,6 +35,31 @@ export async function signIn(email: string, password: string) {
   const fb = getFirebase();
   if (!fb) throw new Error('Cloud accounts are not set up yet.');
   return (await signInWithEmailAndPassword(fb.auth, email, password)).user;
+}
+
+/** Thrown when Google sign-in can't run yet; screens show a friendly note instead. */
+export class GoogleNotReady extends Error {
+  constructor() {
+    super('Google sign-in isn’t switched on yet.');
+    this.name = 'GoogleNotReady';
+  }
+}
+
+/**
+ * Continue with Google.
+ *
+ * Web: Firebase's Google popup. Works as soon as Firebase is configured and
+ * Google is enabled under Authentication → Sign-in method.
+ *
+ * iOS/Android: not wired yet. To finish it, create OAuth client IDs in Google
+ * Cloud, get an ID token on the device (expo-auth-session's Google provider, or
+ * @react-native-google-signin in a development build), then call
+ * signInWithCredential(auth, GoogleAuthProvider.credential(idToken)).
+ */
+export async function signInWithGoogle() {
+  const fb = getFirebase();
+  if (!fb || Platform.OS !== 'web') throw new GoogleNotReady();
+  return (await signInWithPopup(fb.auth, new GoogleAuthProvider())).user;
 }
 
 export async function signOut() {
