@@ -191,7 +191,10 @@ export function StreakSash({ activityDays, streak }: { activityDays: string[]; s
 
   return (
     <>
-      <View onLayout={onLayout} style={{ marginHorizontal: -24, backgroundColor: colors.primary, transform: [{ rotate: '-2deg' }] }}>
+      <View onLayout={onLayout} style={{ marginHorizontal: -24, transform: [{ rotate: '-2deg' }] }}>
+        {/* Tilting a screen-wide band pulls two corners in from the edges, so the
+            colour runs well past both sides and the screen trims it instead. */}
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: -48, right: -48, backgroundColor: colors.primary }} />
         <ScrollView
           ref={scroller}
           horizontal
