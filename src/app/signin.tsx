@@ -8,9 +8,10 @@ import { Button, Card, IconButton, Screen, Segmented, T } from '../components/ui
 import { useStore } from '../data/store';
 import { firebaseEnabled, signIn, signUp } from '../lib/cloud';
 import { useTheme } from '../theme/ThemeProvider';
+import { alpha } from '../theme/tokens';
 
 export default function SignIn() {
-  const { cat } = useTheme();
+  const { colors, cat } = useTheme();
   const { state, cloudUser } = useStore();
   const [mode, setMode] = useState<'signin' | 'signup'>(state.user ? 'signup' : 'signin');
   const [email, setEmail] = useState('');
@@ -46,7 +47,7 @@ export default function SignIn() {
       <IconButton icon="x" label="Close" onPress={() => goBack('/(tabs)/me')} />
       <View style={{ alignItems: 'center', gap: 12 }}>
         <Logo size={72} />
-        <T v="title" center accessibilityRole="header">
+        <T v="display" center accessibilityRole="header">
           {cloudUser ? 'You’re backed up' : mode === 'signin' ? 'Welcome back' : 'Back up your progress'}
         </T>
         <T c="muted" center>
@@ -55,7 +56,7 @@ export default function SignIn() {
       </View>
 
       {!firebaseEnabled ? (
-        <Card tint={cat.sky} style={{ gap: 8 }}>
+        <Card borderColor={alpha(cat.sky, 0.55)} style={{ gap: 8, borderWidth: 1.5, borderStyle: 'dashed', backgroundColor: colors.surface }}>
           <T v="bodyStrong">Cloud accounts are coming soon</T>
           <T v="label" c="muted">
             For now, everything is saved privately on this device. {state.user ? '' : 'Start fresh and your progress will be here when you come back.'}

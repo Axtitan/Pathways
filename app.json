@@ -4,15 +4,21 @@
     "slug": "pathways",
     "version": "1.0.0",
     "orientation": "portrait",
+    "backgroundColor": "#081020",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
+    "androidNavigationBar": {
+      "backgroundColor": "#081020",
+      "barStyle": "light-content"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.pathways.app"
     },
     "android": {
+      "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
-        "backgroundColor": "#0A1A10",
+        "backgroundColor": "#081020",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

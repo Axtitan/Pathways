@@ -107,7 +107,17 @@ export default function Feedback() {
                       accessibilityRole="radio"
                       accessibilityState={{ selected: sel }}
                       onPress={() => { tap(); setKind(k.key); }}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 99, borderWidth: 1.5, borderColor: sel ? c : colors.border, backgroundColor: sel ? alpha(c, 0.18) : 'transparent' }}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 6,
+                        paddingHorizontal: 14,
+                        paddingVertical: 10,
+                        borderRadius: 99,
+                        borderWidth: 1.5,
+                        borderColor: sel ? c : 'transparent',
+                        backgroundColor: sel ? alpha(c, 0.14) : colors.surface2,
+                      }}
                     >
                       <Icon name={k.icon} size={16} color={c} />
                       <T v="label" color={sel ? c : colors.text}>
@@ -129,7 +139,7 @@ export default function Feedback() {
                   ))}
                 </View>
               </View>
-              <Field placeholder="Tell us anything: what you love, what's confusing, what you wish it did…" value={message} onChangeText={setMessage} multiline maxLength={500} style={{ minHeight: 120 }} />
+              <Field placeholder="Tell us anything: what you love, what's confusing, what you wish it did…" value={message} onChangeText={setMessage} multiline maxLength={500} style={{ minHeight: 120, backgroundColor: colors.surface2 }} />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Icon name="lock" size={14} color={colors.muted} />
                 <T v="caption" c="muted" style={{ flex: 1 }}>

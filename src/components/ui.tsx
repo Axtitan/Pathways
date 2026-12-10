@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   Animated,
   Platform,
@@ -11,38 +11,65 @@ import {
   type TextProps,
   type TextStyle,
   type ViewStyle,
-} from 'react-native';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle } from 'react-native-svg';
-import * as Haptics from 'expo-haptics';
-import { useTheme } from '../theme/ThemeProvider';
-import { alpha, radius, type, type CategoryColor, type TypeVariant } from '../theme/tokens';
-import { Icon, type IconName } from './Icon';
-import { MIN_FLOATING_TAB_BAR, useFloatingTabBar } from './TabChrome';
+} from "react-native";
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import Svg, { Circle } from "react-native-svg";
+import * as Haptics from "expo-haptics";
+import { useTheme } from "../theme/ThemeProvider";
+import {
+  alpha,
+  radius,
+  type,
+  type CategoryColor,
+  type TypeVariant,
+} from "../theme/tokens";
+import { Icon, type IconName } from "./Icon";
+import { MIN_FLOATING_TAB_BAR, useFloatingTabBar } from "./TabChrome";
 
 export const MAX_WIDTH = 520;
 
-export function tap(style: 'light' | 'medium' | 'success' = 'light') {
-  if (Platform.OS === 'web') return;
-  if (style === 'success') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-  else Haptics.impactAsync(style === 'medium' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+export function tap(style: "light" | "medium" | "success" = "light") {
+  if (Platform.OS === "web") return;
+  if (style === "success")
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+      () => {},
+    );
+  else
+    Haptics.impactAsync(
+      style === "medium"
+        ? Haptics.ImpactFeedbackStyle.Medium
+        : Haptics.ImpactFeedbackStyle.Light,
+    ).catch(() => {});
 }
 
-type ColorKey = 'text' | 'muted' | 'primary' | 'onPrimary';
+type ColorKey = "text" | "muted" | "primary" | "onPrimary";
 
 export function T({
-  v = 'body',
-  c = 'text',
+  v = "body",
+  c = "text",
   color,
   style,
   center,
   ...rest
-}: TextProps & { v?: TypeVariant; c?: ColorKey; color?: string; center?: boolean }) {
+}: TextProps & {
+  v?: TypeVariant;
+  c?: ColorKey;
+  color?: string;
+  center?: boolean;
+}) {
   const { colors } = useTheme();
   return (
     <RNText
       {...rest}
-      style={[type[v] as TextStyle, { color: color ?? colors[c] }, center && { textAlign: 'center' }, style]}
+      style={[
+        type[v] as TextStyle,
+        { color: color ?? colors[c] },
+        center && { textAlign: "center" },
+        style,
+      ]}
     />
   );
 }
@@ -54,9 +81,19 @@ export function Tappable({
   onPress,
   haptic = true,
   ...rest
-}: PressableProps & { style?: StyleProp<ViewStyle>; children: ReactNode; haptic?: boolean }) {
+}: PressableProps & {
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+  haptic?: boolean;
+}) {
   const scale = useRef(new Animated.Value(1)).current;
-  const to = (v: number) => Animated.spring(scale, { toValue: v, useNativeDriver: Platform.OS !== 'web', speed: 40, bounciness: 6 }).start();
+  const to = (v: number) =>
+    Animated.spring(scale, {
+      toValue: v,
+      useNativeDriver: Platform.OS !== "web",
+      speed: 40,
+      bounciness: 6,
+    }).start();
   return (
     <Pressable
       accessibilityRole="button"
@@ -68,7 +105,9 @@ export function Tappable({
         onPress?.(e);
       }}
     >
-      <Animated.View style={[{ transform: [{ scale }] }, style]}>{children}</Animated.View>
+      <Animated.View style={[{ transform: [{ scale }] }, style]}>
+        {children}
+      </Animated.View>
     </Pressable>
   );
 }
@@ -76,20 +115,25 @@ export function Tappable({
 export function Button({
   label,
   onPress,
-  icon = 'arrowRight',
-  variant = 'primary',
+  icon = "arrowRight",
+  variant = "primary",
   disabled,
   style,
 }: {
   label: string;
   onPress?: () => void;
   icon?: IconName | null;
-  variant?: 'primary' | 'secondary' | 'ghost';
+  variant?: "primary" | "secondary" | "ghost";
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useTheme();
-  const fg = variant === 'primary' ? colors.onPrimary : variant === 'secondary' ? colors.text : colors.muted;
+  const fg =
+    variant === "primary"
+      ? colors.onPrimary
+      : variant === "secondary"
+        ? colors.text
+        : colors.muted;
   return (
     <Tappable
       onPress={disabled ? undefined : onPress}
@@ -98,23 +142,27 @@ export function Button({
       style={[
         {
           height: 56,
-          borderRadius: 18,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
+          borderRadius: 60,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
           gap: 8,
           paddingHorizontal: 24,
           opacity: disabled ? 0.45 : 1,
         },
-        variant === 'primary' && {
+        variant === "primary" && {
           backgroundColor: colors.primary,
           shadowColor: colors.primary,
-          shadowOpacity: 0.35,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 8 },
-          elevation: 4,
+          shadowOpacity: 0.22,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 6 },
+          elevation: 3,
         },
-        variant === 'secondary' && { borderWidth: 1.5, borderColor: colors.border },
+        variant === "secondary" && {
+          backgroundColor: colors.surface,
+          borderWidth: 1.5,
+          borderColor: colors.border,
+        },
         style,
       ]}
     >
@@ -150,13 +198,23 @@ export function Card({
           borderColor: borderColor ?? colors.border,
           padding: 16,
           gap: 12,
-          overflow: 'hidden',
+          overflow: "hidden",
         },
         style,
       ]}
     >
       {tint ? (
-        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: alpha(tint, tintOpacity) }} />
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: alpha(tint, tintOpacity),
+          }}
+        />
       ) : null}
       {children}
     </View>
@@ -173,7 +231,7 @@ export function Chip({
   color,
   icon,
   solid,
-  v = 'overline',
+  v = "overline",
   textColor,
 }: {
   label: string;
@@ -184,18 +242,18 @@ export function Chip({
   textColor?: string;
 }) {
   const { colors } = useTheme();
-  const fg = solid ? colors.onPrimary : textColor ?? color;
+  const fg = textColor ?? (solid ? colors.onPrimary : color);
   return (
     <View
       style={{
-        flexDirection: 'row',
-        alignItems: 'center',
+        flexDirection: "row",
+        alignItems: "center",
         gap: 6,
         paddingHorizontal: 10,
         paddingVertical: 5,
         borderRadius: radius.pill,
         backgroundColor: solid ? color : alpha(color, 0.16),
-        alignSelf: 'flex-start',
+        alignSelf: "flex-start",
       }}
     >
       {icon ? <Icon name={icon} size={14} color={fg} /> : null}
@@ -227,8 +285,8 @@ export function Bubble({
         height: size,
         borderRadius: round ? size / 2 : size * 0.35,
         backgroundColor: solid ? color : alpha(color, 0.16),
-        alignItems: 'center',
-        justifyContent: 'center',
+        alignItems: "center",
+        justifyContent: "center",
       }}
     >
       <Icon name={icon} size={size * 0.5} color={solid ? colors.bg : color} />
@@ -236,20 +294,154 @@ export function Bubble({
   );
 }
 
-export function ProgressBar({ value, color, height = 8, style }: { value: number; color?: string; height?: number; style?: StyleProp<ViewStyle> }) {
+export type PatchStatus = "todo" | "next" | "done" | "earned";
+
+/** Merit patch circle: dashed = still to do, dashed+action = next, filled = done, rimmed = earned. */
+export function Patch({
+  status = "done",
+  color,
+  size = 40,
+  icon,
+  label,
+  rimColor,
+  iconColor,
+  welcome = false,
+  stitchColor,
+}: {
+  status?: PatchStatus;
+  color?: string;
+  size?: number;
+  icon?: IconName | string;
+  label?: string;
+  rimColor?: string;
+  iconColor?: string;
+  welcome?: boolean;
+  stitchColor?: string;
+}) {
+  const { colors, cat, mode } = useTheme();
+  const c = color ?? colors.primary;
+  const filled = status === "done" || status === "earned";
+  const ink = mode === "dark" ? colors.bg : colors.text;
+  const fg = iconColor ?? (filled ? ink : status === "next" ? c : colors.muted);
+  const borderColor =
+    status === "earned"
+      ? (rimColor ?? cat.sunshine)
+      : status === "done"
+        ? (rimColor ?? (mode === "dark" ? "#FFFFFF" : "#0B1528"))
+        : status === "next"
+          ? (stitchColor ?? c)
+          : (stitchColor ?? colors.border);
+
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: filled
+          ? c
+          : status === "next"
+            ? alpha(c, 0.1)
+            : "transparent",
+        borderWidth:
+          status === "earned"
+            ? 2.5
+            : status === "done"
+              ? 2
+              : status === "next"
+                ? 2
+                : 1.5,
+        borderStyle: filled ? "solid" : "dashed",
+        borderColor: welcome
+          ? mode === "dark"
+            ? "#FFFFFF"
+            : "#000000"
+          : borderColor,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      {filled ? (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 3,
+            left: 3,
+            right: 3,
+            bottom: 3,
+            borderRadius: (size - 6) / 2,
+            borderWidth: 1,
+            borderStyle: "dashed",
+            borderColor: stitchColor ?? alpha(ink, 0.35),
+          }}
+        />
+      ) : null}
+      {icon ? (
+        <Icon name={icon} size={size * 0.46} color={fg} strokeWidth={2.2} />
+      ) : label ? (
+        <T
+          v="label"
+          color={fg}
+          style={{
+            fontSize: Math.max(11, Math.round(size * 0.34)),
+            lineHeight: Math.max(14, Math.round(size * 0.42)),
+          }}
+        >
+          {label}
+        </T>
+      ) : null}
+    </View>
+  );
+}
+
+export function ProgressBar({
+  value,
+  color,
+  height = 6,
+  style,
+}: {
+  value: number;
+  color?: string;
+  height?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
   const { colors } = useTheme();
   const w = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(w, { toValue: Math.max(0, Math.min(1, value)), duration: 600, useNativeDriver: false }).start();
+    Animated.timing(w, {
+      toValue: Math.max(0, Math.min(1, value)),
+      duration: 600,
+      useNativeDriver: false,
+    }).start();
   }, [value, w]);
   return (
-    <View style={[{ height, borderRadius: 99, backgroundColor: colors.surface2, overflow: 'hidden', flex: 1 }, style]}>
+    <View
+      style={[
+        { height: Math.max(height, 10), justifyContent: "center", flex: 1 },
+        style,
+      ]}
+    >
+      <View
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          height: 0,
+          borderBottomWidth: 1.5,
+          borderStyle: "dashed",
+          borderColor: colors.border,
+        }}
+      />
       <Animated.View
         style={{
           height,
           borderRadius: 99,
           backgroundColor: color ?? colors.primary,
-          width: w.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }),
+          width: w.interpolate({
+            inputRange: [0, 1],
+            outputRange: ["0%", "100%"],
+          }),
           minWidth: value > 0 ? height : 0,
         }}
       />
@@ -277,12 +469,34 @@ export function ProgressRing({
   const circ = 2 * Math.PI * r;
   const anim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(anim, { toValue: Math.max(0, Math.min(1, value)), duration: 900, useNativeDriver: false }).start();
+    Animated.timing(anim, {
+      toValue: Math.max(0, Math.min(1, value)),
+      duration: 900,
+      useNativeDriver: false,
+    }).start();
   }, [value, anim]);
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
-      <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.surface2} strokeWidth={thickness} fill="none" />
+    <View
+      style={{
+        width: size,
+        height: size,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Svg
+        width={size}
+        height={size}
+        style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}
+      >
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          stroke={colors.surface2}
+          strokeWidth={thickness}
+          fill="none"
+        />
         <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
@@ -292,7 +506,10 @@ export function ProgressRing({
           fill="none"
           strokeLinecap="round"
           strokeDasharray={`${circ} ${circ}`}
-          strokeDashoffset={anim.interpolate({ inputRange: [0, 1], outputRange: [circ, 0] })}
+          strokeDashoffset={anim.interpolate({
+            inputRange: [0, 1],
+            outputRange: [circ, 0],
+          })}
         />
       </Svg>
       {children}
@@ -300,11 +517,23 @@ export function ProgressRing({
   );
 }
 
-export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Toggle({
+  value,
+  onChange,
+  label,
+}: {
+  value: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+}) {
   const { colors } = useTheme();
   const x = useRef(new Animated.Value(value ? 1 : 0)).current;
   useEffect(() => {
-    Animated.spring(x, { toValue: value ? 1 : 0, useNativeDriver: false, bounciness: 8 }).start();
+    Animated.spring(x, {
+      toValue: value ? 1 : 0,
+      useNativeDriver: false,
+      bounciness: 8,
+    }).start();
   }, [value, x]);
   return (
     <Pressable
@@ -315,7 +544,14 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
         tap();
         onChange(!value);
       }}
-      style={{ width: 50, height: 30, borderRadius: 99, padding: 3, backgroundColor: value ? colors.primary : colors.surface2, justifyContent: 'center' }}
+      style={{
+        width: 50,
+        height: 30,
+        borderRadius: 99,
+        padding: 3,
+        backgroundColor: value ? colors.primary : colors.surface2,
+        justifyContent: "center",
+      }}
     >
       <Animated.View
         style={{
@@ -323,7 +559,14 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
           height: 24,
           borderRadius: 12,
           backgroundColor: value ? colors.onPrimary : colors.muted,
-          transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }],
+          transform: [
+            {
+              translateX: x.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, 20],
+              }),
+            },
+          ],
         }}
       />
     </Pressable>
@@ -346,10 +589,10 @@ export function Segmented<K extends string>({
     <View
       accessibilityRole="tablist"
       style={{
-        flexDirection: 'row',
+        flexDirection: "row",
         padding: 4,
         gap: 4,
-        borderRadius: 16,
+        borderRadius: 99,
         backgroundColor: quiet ? colors.surface2 : colors.surface,
         borderWidth: quiet ? 0 : 1,
         borderColor: colors.border,
@@ -357,8 +600,8 @@ export function Segmented<K extends string>({
     >
       {options.map((o) => {
         const active = o.key === value;
-        const bg = active ? (quiet ? colors.surface : colors.primary) : 'transparent';
-        const fg = active ? (quiet ? colors.text : colors.onPrimary) : colors.muted;
+        const bg = active ? colors.text : "transparent";
+        const fg = active ? colors.bg : colors.muted;
         return (
           <Pressable
             key={o.key}
@@ -368,10 +611,19 @@ export function Segmented<K extends string>({
               tap();
               onChange(o.key);
             }}
-            style={{ flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, borderRadius: 12, backgroundColor: bg }}
+            style={{
+              flex: 1,
+              flexDirection: "row",
+              gap: 6,
+              alignItems: "center",
+              justifyContent: "center",
+              paddingVertical: 10,
+              borderRadius: 99,
+              backgroundColor: bg,
+            }}
           >
             {o.icon ? <Icon name={o.icon} size={16} color={fg} /> : null}
-            <T v={quiet ? 'label' : 'bodyStrong'} color={fg}>
+            <T v={quiet ? "label" : "bodyStrong"} color={fg}>
               {o.label}
             </T>
           </Pressable>
@@ -381,7 +633,15 @@ export function Segmented<K extends string>({
   );
 }
 
-export function Checkbox({ checked, color, size = 22 }: { checked: boolean; color?: string; size?: number }) {
+export function Checkbox({
+  checked,
+  color,
+  size = 22,
+}: {
+  checked: boolean;
+  color?: string;
+  size?: number;
+}) {
   const { colors } = useTheme();
   const c = color ?? colors.primary;
   return (
@@ -389,22 +649,44 @@ export function Checkbox({ checked, color, size = 22 }: { checked: boolean; colo
       style={{
         width: size,
         height: size,
-        borderRadius: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: checked ? c : 'transparent',
-        borderWidth: checked ? 0 : 2,
-        borderColor: colors.border,
+        borderRadius: size / 2,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: checked ? c : "transparent",
+        borderWidth: checked ? 0 : 1.5,
+        borderStyle: checked ? "solid" : "dashed",
+        borderColor: colors.muted,
       }}
     >
-      {checked ? <Icon name="check" size={size * 0.62} color={colors.bg} strokeWidth={3} /> : null}
+      {checked ? (
+        <Icon
+          name="check"
+          size={size * 0.58}
+          color={colors.bg}
+          strokeWidth={3}
+        />
+      ) : null}
     </View>
   );
 }
 
-export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+export function SectionHeader({
+  title,
+  action,
+  onAction,
+}: {
+  title: string;
+  action?: string;
+  onAction?: () => void;
+}) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+      }}
+    >
       <T v="heading">{title}</T>
       {action ? (
         <Pressable onPress={onAction} hitSlop={10} accessibilityRole="link">
@@ -442,33 +724,78 @@ export function Screen(props: ScreenProps) {
   );
 }
 
-function ScreenBody({ children, scroll = true, padBottom = 32, footer, floating }: ScreenProps & { floating: boolean }) {
+function ScreenBody({
+  children,
+  scroll = true,
+  padBottom = 32,
+  footer,
+  floating,
+}: ScreenProps & { floating: boolean }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const bottom = floating ? Math.max(insets.bottom, MIN_FLOATING_TAB_BAR) : 0;
+  const bottom = floating
+    ? Math.max(insets.bottom, MIN_FLOATING_TAB_BAR)
+    : insets.bottom;
   const inner = (
-    <View style={{ width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingHorizontal: 24, paddingTop: insets.top + 12, paddingBottom: padBottom + bottom, gap: 22 }}>
+    <View
+      style={{
+        width: "100%",
+        maxWidth: MAX_WIDTH,
+        alignSelf: "center",
+        paddingHorizontal: 24,
+        paddingTop: insets.top + 12,
+        paddingBottom: padBottom + bottom,
+        gap: 22,
+      }}
+    >
       {children}
     </View>
   );
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {scroll ? (
-        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
           {inner}
         </ScrollView>
       ) : (
         inner
       )}
-      {typeof footer === 'function' ? footer(bottom) : footer}
+      {typeof footer === "function" ? footer(bottom) : footer}
     </View>
   );
 }
 
-export function IconButton({ icon, onPress, label, color }: { icon: IconName; onPress: () => void; label: string; color?: string }) {
+export function IconButton({
+  icon,
+  onPress,
+  label,
+  color,
+  radius = 60,
+}: {
+  icon: IconName;
+  onPress: () => void;
+  label: string;
+  color?: string;
+  radius?: number;
+}) {
   const { colors } = useTheme();
   return (
-    <Tappable onPress={onPress} accessibilityLabel={label} hitSlop={8} style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' }}>
+    <Tappable
+      onPress={onPress}
+      accessibilityLabel={label}
+      hitSlop={8}
+      style={{
+        width: 40,
+        height: 40,
+        borderRadius: radius || 12,
+        backgroundColor: colors.surface,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
       <Icon name={icon} size={20} color={color ?? colors.text} />
     </Tappable>
   );
