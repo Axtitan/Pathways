@@ -4,11 +4,11 @@
     "slug": "pathways",
     "version": "1.0.0",
     "orientation": "portrait",
-    "backgroundColor": "#081020",
+    "backgroundColor": "#0A1A12",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "androidNavigationBar": {
-      "backgroundColor": "#081020",
+      "backgroundColor": "#0A1A12",
       "barStyle": "light-content"
     },
     "ios": {
@@ -18,7 +18,7 @@
     "android": {
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
-        "backgroundColor": "#081020",
+        "backgroundColor": "#0A1A12",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"

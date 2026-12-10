@@ -3,9 +3,10 @@ import { useEffect, useMemo } from 'react';
 import { View } from 'react-native';
 import { Icon } from '../../components/Icon';
 import { SparkDeck } from '../../components/SparkDeck';
+import { StreakSash } from '../../components/StreakSash';
 import { Bubble, Card, Patch, ProgressBar, Screen, SectionHeader, T, Tappable } from '../../components/ui';
 import { confidenceBuilder, sparksForDay } from '../../data/content';
-import { addDays, dayKey, daysUntil, greeting, shortDate } from '../../data/dates';
+import { dayKey, daysUntil, greeting, shortDate } from '../../data/dates';
 import { useStore } from '../../data/store';
 import { goalTypeMeta } from '../../data/types';
 import { track } from '../../lib/cloud';
@@ -13,7 +14,6 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { fonts } from '../../theme/tokens';
 
 const WEEKDAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const WEEKDAYS_SHORT = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 export default function Home() {
   const { colors, cat } = useTheme();
@@ -59,15 +59,6 @@ export default function Home() {
   const doneCount = steps.filter((s) => s.done).length;
   const firstPendingIdx = steps.findIndex((s) => !s.done);
 
-  const sashColors = [cat.coral, cat.sunshine, cat.lavender, cat.sky, cat.pink, cat.sunshine, cat.coral];
-  const weekDays = Array.from({ length: 7 }, (_, i) => {
-    const d = addDays(now, i);
-    const key = dayKey(d);
-    const isToday = i === 0;
-    const showedUp = !isToday;
-    return { key, letter: WEEKDAYS_SHORT[d.getDay()], showedUp, isToday, color: sashColors[i] };
-  });
-
   const activeGoals = state.goals.filter((g) => !g.completedAt).slice(0, 2);
 
   return (
@@ -91,51 +82,8 @@ export default function Home() {
         </View>
       </View>
 
-      {/* 7-day merit sash */}
-      <View
-        style={{
-          marginHorizontal: -24,
-          paddingHorizontal: 24,
-          paddingVertical: 12,
-          backgroundColor: colors.primary,
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          transform: [{ rotate: '-2deg' }],
-        }}
-      >
-        {weekDays.map((d) => (
-          <View key={d.key} style={{ alignItems: 'center' }} accessibilityLabel={`${d.letter}: ${d.showedUp ? 'stitched' : 'not yet'}`}>
-            {d.showedUp ? (
-              <Patch
-                status="earned"
-                color={d.color}
-                rimColor="#FFFFFF"
-                iconColor={colors.onPrimary}
-                size={36}
-                label={d.letter}
-              />
-            ) : (
-              <View
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  borderWidth: 1.5,
-                  borderStyle: 'dashed',
-                  borderColor: colors.onPrimary,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <T v="label" color={colors.onPrimary} style={{ fontFamily: fonts.extrabold }}>
-                  {d.letter}
-                </T>
-              </View>
-            )}
-          </View>
-        ))}
-      </View>
+      {/* Merit sash: this week, swipe right for the past 7 days, tap for the month. */}
+      <StreakSash activityDays={state.activityDays} streak={streak} />
 
       <SparkDeck
         cards={cards}

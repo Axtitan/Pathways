@@ -8,10 +8,11 @@ import { Nunito_900Black } from '@expo-google-fonts/nunito/900Black';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
+import { SplashAnimation } from '../components/SplashAnimation';
 import { StoreProvider, useStore } from '../data/store';
 import { syncDailyReminder } from '../lib/reminders';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
@@ -26,6 +27,9 @@ function Navigator() {
   const { colors, mode } = useTheme();
   const { ready, state } = useStore();
   const { reminders, reminderHour, reminderMinute } = state.settings;
+  // The launch animation plays once per app start, after the saved theme has loaded.
+  const [splashDone, setSplashDone] = useState(false);
+  const finishSplash = useCallback(() => setSplashDone(true), []);
 
   useEffect(() => {
     if (ready) syncDailyReminder(reminders && !!state.user, reminderHour, reminderMinute).catch(() => {});
@@ -43,10 +47,12 @@ function Navigator() {
         <Stack.Screen name="signin" options={{ presentation: 'modal' }} />
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
         <Stack.Screen name="goal/edit" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="feedback" options={{ presentation: 'transparentModal', animation: 'fade' }} />
+        {/* The sheet animates itself (slide + backdrop), so the navigator adds no transition. */}
+        <Stack.Screen name="feedback" options={{ presentation: 'transparentModal', animation: 'none' }} />
         <Stack.Screen name="celebrate" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
         <Stack.Screen name="privacy" options={{ presentation: 'modal' }} />
       </Stack>
+      {splashDone ? null : <SplashAnimation onDone={finishSplash} />}
     </View>
   );
 }
@@ -62,9 +68,9 @@ function Themed() {
 
 export default function RootLayout() {
   const [loaded] = useFonts({ Nunito_400Regular, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black });
-  if (!loaded) return <View style={{ flex: 1, backgroundColor: '#081020' }} />;
+  if (!loaded) return <View style={{ flex: 1, backgroundColor: '#0A1A12' }} />;
   return (
-    <SafeAreaProvider style={{ flex: 1, backgroundColor: '#081020' }}>
+    <SafeAreaProvider style={{ flex: 1, backgroundColor: '#0A1A12' }}>
       <StoreProvider>
         <Themed />
       </StoreProvider>
