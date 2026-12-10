@@ -146,6 +146,7 @@ function settings(v: unknown, defaults: Settings): Settings {
     reminders: typeof v.reminders === 'boolean' ? v.reminders : defaults.reminders,
     reminderHour: int(v.reminderHour, 0, 23, defaults.reminderHour),
     reminderMinute: int(v.reminderMinute, 0, 59, defaults.reminderMinute),
+    haptics: typeof v.haptics === 'boolean' ? v.haptics : defaults.haptics,
   };
 }
 

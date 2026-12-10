@@ -5,7 +5,7 @@ import { syncDailyReminder } from '../lib/reminders';
 import { confidenceBuilder, levelFor } from './content';
 import { dayKey, streakFrom } from './dates';
 import { parseState } from './validate';
-import type { AgeRange, AppState, FocusArea, Goal, GoalType, JournalEntry, Mood, Settings } from './types';
+import type { AgeRange, AppState, FocusArea, Goal, GoalType, JournalEntry, Mood, Settings, User } from './types';
 
 /** Every AsyncStorage key the app writes starts with this, so a wipe can find them all. */
 const KEY_PREFIX = 'pathways:';
@@ -20,7 +20,7 @@ const initialState = (): AppState => ({
   goals: [],
   journal: { id: uid(), userId: '', entries: [] },
   pathways: [],
-  settings: { theme: 'forest', mode: 'auto', reminders: false, reminderHour: 8, reminderMinute: 0 },
+  settings: { theme: 'forest', mode: 'auto', reminders: false, reminderHour: 8, reminderMinute: 0, haptics: true },
   activityDays: [],
   sparkReads: [],
   reactions: { liked: [], saved: [] },
@@ -65,6 +65,8 @@ type Store = {
   addEntry: (e: NewEntry) => void;
   deleteEntry: (id: string) => void;
   setSettings: (patch: Partial<Settings>) => void;
+  /** Profile edits from Settings. Not counted as activity for the streak. */
+  updateUser: (patch: Partial<Pick<User, 'firstName' | 'lastName' | 'ageRange' | 'focus'>>) => void;
   resetAll: () => Promise<void>;
   cloudUser: { uid: string; email: string | null } | null;
 };
@@ -304,6 +306,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }),
       setSettings: (patch) =>
         setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } })),
+      updateUser: (patch) => setState((prev) => (prev.user ? { ...prev, user: { ...prev.user, ...patch } } : prev)),
       resetAll: async () => {
         // Erase every key the app owns (state, queued feedback, anything added
         // later under the prefix), not just the main state key.

@@ -61,6 +61,8 @@ export type Settings = {
   reminders: boolean;
   reminderHour: number;
   reminderMinute: number;
+  /** Little taps of vibration on presses and wins. */
+  haptics: boolean;
 };
 
 export type SparkReaction = { liked: string[]; saved: string[] };

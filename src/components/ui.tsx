@@ -31,8 +31,14 @@ import { MIN_FLOATING_TAB_BAR, useFloatingTabBar } from "./TabChrome";
 
 export const MAX_WIDTH = 520;
 
+let hapticsOn = true;
+/** Settings → Haptics. Kept in sync from the root layout. */
+export function setHapticsEnabled(on: boolean) {
+  hapticsOn = on;
+}
+
 export function tap(style: "light" | "medium" | "success" = "light") {
-  if (Platform.OS === "web") return;
+  if (Platform.OS === "web" || !hapticsOn) return;
   if (style === "success")
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
       () => {},

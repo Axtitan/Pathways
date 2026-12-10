@@ -1,22 +1,11 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import {
-  AccessibilityInfo,
-  Animated,
-  Easing,
-  Modal,
-  PanResponder,
-  Platform,
-  Pressable,
-  ScrollView,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Pressable, ScrollView, View, type LayoutChangeEvent } from 'react-native';
 import { addDays, dayKey } from '../data/dates';
 import { useTheme } from '../theme/ThemeProvider';
 import { fonts } from '../theme/tokens';
 import { Icon, type IconName } from './Icon';
-import { Button, MAX_WIDTH, Patch, T, tap } from './ui';
+import { Sheet } from './Sheet';
+import { Button, Patch, T, tap } from './ui';
 
 const LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -247,48 +236,6 @@ function StreakSheet({
   streak: number;
 }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  const native = Platform.OS !== 'web';
-  const [shown] = useState(() => new Animated.Value(0));
-  const [drag] = useState(() => new Animated.Value(0));
-  const [sheetH, setSheetH] = useState(640);
-  const closing = useRef(false);
-
-  useEffect(() => {
-    if (!visible) return;
-    closing.current = false;
-    drag.setValue(0);
-    shown.setValue(0);
-    AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      if (reduce) shown.setValue(1);
-      else Animated.timing(shown, { toValue: 1, duration: 360, easing: Easing.bezier(0.2, 0.9, 0.25, 1), useNativeDriver: native }).start();
-    });
-  }, [visible, shown, drag, native]);
-
-  const close = () => {
-    if (closing.current) return;
-    closing.current = true;
-    Animated.timing(shown, { toValue: 0, duration: 260, easing: Easing.bezier(0.4, 0, 0.9, 0.6), useNativeDriver: native }).start(() => onClose());
-  };
-  const closeRef = useRef(close);
-  useEffect(() => {
-    closeRef.current = close;
-  });
-
-  // Pull down by the handle to close. The handlers read refs only during a gesture.
-  // eslint-disable-next-line react-hooks/refs
-  const [pull] = useState(() =>
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => g.dy > 6 && Math.abs(g.dy) > Math.abs(g.dx),
-      onPanResponderMove: (_, g) => drag.setValue(Math.max(0, g.dy)),
-      onPanResponderRelease: (_, g) => {
-        if (g.dy > 110 || g.vy > 0.9) closeRef.current();
-        else Animated.spring(drag, { toValue: 0, useNativeDriver: false, bounciness: 6 }).start();
-      },
-      onPanResponderTerminate: () => Animated.spring(drag, { toValue: 0, useNativeDriver: false }).start(),
-    }),
-  );
-
   // Five whole weeks, Monday to Sunday, ending with this week.
   const now = new Date();
   const todayKey = dayKey(now);
@@ -308,97 +255,71 @@ function StreakSheet({
   const range = `${MONTHS[start.getMonth()]} ${start.getDate()} – ${MONTHS[end.getMonth()]} ${end.getDate()}`;
 
   return (
-    <Modal visible={visible} transparent animationType="none" statusBarTranslucent onRequestClose={close}>
-      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.55)', opacity: shown }}>
-          <Pressable accessibilityLabel="Close streak" onPress={close} style={{ flex: 1 }} />
-        </Animated.View>
-        <Animated.View
-          onLayout={(e) => setSheetH(e.nativeEvent.layout.height + 40)}
-          style={{ transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [sheetH, 0] }) }] }}
-        >
-          <Animated.View
-            style={{
-              width: '100%',
-              maxWidth: MAX_WIDTH,
-              alignSelf: 'center',
-              backgroundColor: colors.surface,
-              borderTopLeftRadius: 32,
-              borderTopRightRadius: 32,
-              paddingHorizontal: 24,
-              paddingTop: 12,
-              paddingBottom: insets.bottom + 24,
-              gap: 18,
-              transform: [{ translateY: drag }],
-            }}
-          >
-            <View {...pull.panHandlers} accessibilityLabel="Drag down to close" style={{ alignItems: 'center', paddingVertical: 10, marginVertical: -10 }}>
-              <View style={{ width: 44, height: 5, borderRadius: 3, backgroundColor: colors.border }} />
+    <Sheet visible={visible} onClose={onClose} label="Close streak">
+      {(close) => (
+        <>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <T v="title" accessibilityRole="header">
+                Your streak
+              </T>
+              <T c="muted">{range}</T>
             </View>
-
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <T v="title" accessibilityRole="header">
-                  Your streak
-                </T>
-                <T c="muted">{range}</T>
-              </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <T style={{ fontFamily: fonts.black, fontSize: 32, lineHeight: 34 }} color="#FF5A36">
-                  {streak}
-                </T>
-                <T v="caption" c="muted">
-                  day streak
-                </T>
-              </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <T style={{ fontFamily: fonts.black, fontSize: 32, lineHeight: 34 }} color="#FF5A36">
+                {streak}
+              </T>
+              <T v="caption" c="muted">
+                day streak
+              </T>
             </View>
+          </View>
 
-            <T c="muted">
-              {stitched === 0
-                ? 'Nothing stitched yet. Read today’s spark to start your streak.'
-                : `${dayWord(stitched)} stitched. Your longest run here was ${dayWord(best)}.`}
-            </T>
+          <T c="muted">
+            {stitched === 0
+              ? 'Nothing stitched yet. Read today’s spark to start your streak.'
+              : `${dayWord(stitched)} stitched. Your longest run here was ${dayWord(best)}.`}
+          </T>
 
-            <View style={{ gap: 10 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((l, i) => (
-                  <T key={i} v="caption" c="muted" center style={{ width: 38 }}>
-                    {l}
-                  </T>
-                ))}
-              </View>
-              {[0, 1, 2, 3, 4].map((w) => (
-                <View key={w} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  {days.slice(w * 7, w * 7 + 7).map((d) => (
-                    <View
-                      key={d.key}
-                      accessibilityLabel={`${MONTHS[d.date.getMonth()]} ${d.date.getDate()}: ${
-                        d.state === 'stitched' ? (d.hot ? 'stitched, streak kept' : 'stitched') : d.state === 'missed' ? 'missed' : d.state === 'today' ? 'today, not yet' : d.state === 'before' ? 'before you started' : 'coming up'
-                      }`}
-                    >
-                      <DayPatch day={d} size={38} onBand={false} label={String(d.date.getDate())} />
-                    </View>
-                  ))}
-                </View>
+          <View style={{ gap: 10 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((l, i) => (
+                <T key={i} v="caption" c="muted" center style={{ width: 38 }}>
+                  {l}
+                </T>
               ))}
             </View>
-
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
-              <Legend icon="flame" hot text="Streak kept" />
-              <Legend icon="x" text="Missed" />
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.primary }} />
-                <T v="caption" c="muted">
-                  Today
-                </T>
+            {[0, 1, 2, 3, 4].map((w) => (
+              <View key={w} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                {days.slice(w * 7, w * 7 + 7).map((d) => (
+                  <View
+                    key={d.key}
+                    accessibilityLabel={`${MONTHS[d.date.getMonth()]} ${d.date.getDate()}: ${
+                      d.state === 'stitched' ? (d.hot ? 'stitched, streak kept' : 'stitched') : d.state === 'missed' ? 'missed' : d.state === 'today' ? 'today, not yet' : d.state === 'before' ? 'before you started' : 'coming up'
+                    }`}
+                  >
+                    <DayPatch day={d} size={38} onBand={false} label={String(d.date.getDate())} />
+                  </View>
+                ))}
               </View>
-            </View>
+            ))}
+          </View>
 
-            <Button label="Done" icon={null} onPress={close} />
-          </Animated.View>
-        </Animated.View>
-      </View>
-    </Modal>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+            <Legend icon="flame" hot text="Streak kept" />
+            <Legend icon="x" text="Missed" />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.primary }} />
+              <T v="caption" c="muted">
+                Today
+              </T>
+            </View>
+          </View>
+
+          <Button label="Done" icon={null} onPress={() => close()} />
+        </>
+      )}
+    </Sheet>
   );
 }
 

@@ -13,6 +13,7 @@ import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import * as Notifications from 'expo-notifications';
 import { SplashAnimation } from '../components/SplashAnimation';
+import { setHapticsEnabled } from '../components/ui';
 import { StoreProvider, useStore } from '../data/store';
 import { syncDailyReminder } from '../lib/reminders';
 import { ThemeProvider, useTheme } from '../theme/ThemeProvider';
@@ -30,6 +31,8 @@ function Navigator() {
   // The launch animation plays once per app start, after the saved theme has loaded.
   const [splashDone, setSplashDone] = useState(false);
   const finishSplash = useCallback(() => setSplashDone(true), []);
+
+  useEffect(() => setHapticsEnabled(state.settings.haptics), [state.settings.haptics]);
 
   useEffect(() => {
     if (ready) syncDailyReminder(reminders && !!state.user, reminderHour, reminderMinute).catch(() => {});
@@ -51,6 +54,8 @@ function Navigator() {
         <Stack.Screen name="feedback" options={{ presentation: 'transparentModal', animation: 'none' }} />
         <Stack.Screen name="celebrate" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
         <Stack.Screen name="privacy" options={{ presentation: 'modal' }} />
+        {/* A regular push, so iOS gives the swipe-from-the-edge back gesture. */}
+        <Stack.Screen name="settings" options={{ animation: 'slide_from_right', gestureEnabled: true }} />
       </Stack>
       {splashDone ? null : <SplashAnimation onDone={finishSplash} />}
     </View>
