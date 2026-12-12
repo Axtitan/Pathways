@@ -16,7 +16,18 @@ export type User = {
 
 export type GoalType = 'fitness' | 'career' | 'learning' | 'wellbeing' | 'money' | 'creative';
 
-export type Milestone = { id: string; title: string; done: boolean };
+export type Milestone = {
+  id: string;
+  title: string;
+  done: boolean;
+  /** One line on how to do it or what counts as done (from the planner). */
+  note?: string;
+  /** ISO date it should be done by. */
+  due?: string;
+};
+
+/** A checkpoint before it belongs to a goal: typed by hand or suggested by the planner. */
+export type DraftMilestone = { title: string; note?: string; due?: string };
 
 export type Goal = {
   id: string;
@@ -43,6 +54,30 @@ export type JournalEntry = {
 };
 
 export type Journal = { id: string; userId: string; entries: JournalEntry[] };
+
+export type PathwayStep = {
+  id: string;
+  title: string;
+  icon: string;
+  color: CategoryColor;
+  summary: string;
+  challenge: string;
+  reflection: string;
+  minutes: number;
+  xp: number;
+};
+
+export type Pathway = {
+  id: string;
+  title: string;
+  tagline: string;
+  color: CategoryColor;
+  icon: string;
+  steps: PathwayStep[];
+  /** Only on pathways the person made: what they asked for, and when. */
+  idea?: string;
+  createdAt?: string;
+};
 
 /** Progress through a guided pathway ("Career Pathway" in the brief's model). */
 export type PathwayProgress = {
@@ -73,6 +108,10 @@ export type AppState = {
   goals: Goal[];
   journal: Journal;
   pathways: PathwayProgress[];
+  /** Pathways the person designed with the planner. */
+  customPathways: Pathway[];
+  /** The pathway shown on the Path tab and Home. */
+  activePathway: string;
   settings: Settings;
   activityDays: string[]; // yyyy-mm-dd days with any activity → streaks
   sparkReads: string[]; // yyyy-mm-dd days the daily spark was opened

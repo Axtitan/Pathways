@@ -1,11 +1,25 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useContext, createContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { onAuthChange, pullState, pushState, refreshAuthUser, track } from '../lib/cloud';
+import { celebrationsBetween, type Celebration } from '../lib/milestones';
 import { syncDailyReminder } from '../lib/reminders';
 import { confidenceBuilder, levelFor } from './content';
 import { dayKey, streakFrom } from './dates';
-import { parseState } from './validate';
-import type { AgeRange, AppState, FocusArea, Goal, GoalType, JournalEntry, Mood, Settings, User } from './types';
+import { DEFAULT_PATHWAY, parseState } from './validate';
+import type {
+  AgeRange,
+  AppState,
+  DraftMilestone,
+  FocusArea,
+  Goal,
+  GoalType,
+  JournalEntry,
+  Milestone,
+  Mood,
+  Pathway,
+  Settings,
+  User,
+} from './types';
 
 /** Every AsyncStorage key the app writes starts with this, so a wipe can find them all. */
 const KEY_PREFIX = 'pathways:';
@@ -50,6 +64,8 @@ function mergeStates(local: AppState, cloud: AppState): AppState {
       ),
     },
     pathways,
+    customPathways: mergeById(local.customPathways, cloud.customPathways),
+    activePathway: local.activePathway,
     settings: local.settings,
     activityDays: mergeStrings(local.activityDays, cloud.activityDays).sort(),
     sparkReads: mergeStrings(local.sparkReads, cloud.sparkReads).sort(),
@@ -72,6 +88,8 @@ const initialState = (): AppState => ({
   goals: [],
   journal: { id: uid(), userId: '', entries: [] },
   pathways: [],
+  customPathways: [],
+  activePathway: DEFAULT_PATHWAY,
   settings: { theme: 'forest', mode: 'auto', reminders: false, reminderHour: 8, reminderMinute: 0, haptics: true },
   activityDays: [],
   sparkReads: [],
@@ -97,7 +115,31 @@ function evaluateBadges(s: AppState): string[] {
   return [...earned];
 }
 
-export type NewGoal = { name: string; type: GoalType; targetDate: string; milestones: string[] };
+/** The pathway with this id: the built-in one or one the person made. */
+export function pathwayById(s: AppState, id: string): Pathway | undefined {
+  return id === confidenceBuilder.id ? confidenceBuilder : s.customPathways.find((p) => p.id === id);
+}
+
+/** The pathway on the Path tab and Home, falling back to the built-in one. */
+export function activePathwayOf(s: AppState): Pathway {
+  return pathwayById(s, s.activePathway) ?? confidenceBuilder;
+}
+
+/** XP per step of a custom pathway: later steps are worth a little more. */
+const STEP_XP = [20, 20, 25, 25, 30, 35, 40, 40];
+
+const toMilestone = (m: string | DraftMilestone): Milestone | null => {
+  const draft = typeof m === 'string' ? { title: m } : m;
+  const title = draft.title.trim();
+  if (!title) return null;
+  const note = draft.note?.trim();
+  return { id: uid(), title, done: false, ...(note ? { note } : {}), ...(draft.due ? { due: draft.due } : {}) };
+};
+
+export type NewGoal = { name: string; type: GoalType; targetDate: string; milestones: (string | DraftMilestone)[] };
+export type NewPathway = Pick<Pathway, 'title' | 'tagline' | 'icon' | 'color' | 'idea'> & {
+  steps: Omit<Pathway['steps'][number], 'id' | 'xp'>[];
+};
 export type NewEntry = { title: string; text: string; mood?: Mood; tags: string[]; prompt?: string };
 
 type Store = {
@@ -113,13 +155,26 @@ type Store = {
   deleteGoal: (id: string) => void;
   toggleMilestone: (goalId: string, milestoneId: string) => { goalCompleted: boolean };
   addMilestone: (goalId: string, title: string) => void;
-  completeStep: (stepId: string) => { xp: number; newBadges: string[] };
+  /** Adds several checkpoints at once (planner suggestions). */
+  addMilestones: (goalId: string, drafts: DraftMilestone[]) => void;
+  /** Stitches the next step of the active pathway. */
+  completeStep: (stepId: string) => { xp: number; newBadges: string[]; pathwayId: string };
+  /** Saves a pathway the planner designed and makes it the active one. */
+  addPathway: (p: NewPathway) => string;
+  setActivePathway: (id: string) => void;
+  deletePathway: (id: string) => void;
   addEntry: (e: NewEntry) => void;
   deleteEntry: (id: string) => void;
   setSettings: (patch: Partial<Settings>) => void;
   /** Profile edits from Settings. Not counted as activity for the streak. */
   updateUser: (patch: Partial<Pick<User, 'firstName' | 'lastName' | 'ageRange' | 'focus'>>) => void;
   resetAll: () => Promise<void>;
+  /** The next streak or patch moment waiting for its congratulations screen. */
+  nextCelebration: () => Celebration | undefined;
+  /** Removes and returns that moment, so it is shown once. */
+  takeCelebration: (key: string) => Celebration | undefined;
+  /** Patches another screen already showed (the step celebration). */
+  dropBadgeCelebrations: (ids: string[]) => void;
   cloudUser: { uid: string; email: string | null; emailVerified: boolean } | null;
   authHydrating: boolean;
   pendingMerge: { uid: string; cloud: AppState; local: AppState } | null;
@@ -139,6 +194,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+  // Celebrations wait here until the person is somewhere calm enough to see them.
+  // Keys are deterministic, so React re-running an update can't queue one twice.
+  const queue = useRef<Celebration[]>([]);
+  const queued = useRef(new Set<string>());
 
   // Load
   useEffect(() => {
@@ -246,6 +305,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const today = dayKey();
       if (!draft.activityDays.includes(today)) draft.activityDays.push(today);
       draft.badges = evaluateBadges(draft);
+      for (const c of celebrationsBetween(prev, draft)) {
+        if (queued.current.has(c.key)) continue;
+        queued.current.add(c.key);
+        queue.current.push(c);
+      }
       return draft;
     });
   }, []);
@@ -259,7 +323,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       type: g.type,
       startDate: new Date().toISOString(),
       targetDate: g.targetDate,
-      milestones: g.milestones.filter((m) => m.trim()).map((m) => ({ id: uid(), title: m.trim(), done: false })),
+      milestones: g.milestones.map(toMilestone).filter((m): m is Milestone => m !== null),
     });
     d.xp += XP.goalCreated;
     return id;
@@ -377,12 +441,53 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             d.xp -= XP.goalCompleted;
           }
         }),
+      addMilestones: (goalId, drafts) =>
+        mutate((d) => {
+          const g = d.goals.find((x) => x.id === goalId);
+          if (!g) return;
+          const added = drafts.map(toMilestone).filter((m): m is Milestone => m !== null);
+          if (!added.length) return;
+          g.milestones.push(...added);
+          if (g.completedAt) {
+            g.completedAt = undefined;
+            d.xp -= XP.goalCompleted;
+          }
+        }),
+      addPathway: (p) => {
+        const id = `custom-${uid()}`;
+        mutate((d) => {
+          d.customPathways.unshift({
+            id,
+            title: p.title,
+            tagline: p.tagline,
+            icon: p.icon,
+            color: p.color,
+            idea: p.idea,
+            createdAt: new Date().toISOString(),
+            steps: p.steps.map((s, i) => ({ ...s, id: `s${i + 1}`, xp: STEP_XP[i] ?? 40 })),
+          });
+          d.customPathways = d.customPathways.slice(0, 20);
+          d.activePathway = id;
+        });
+        track('pathway_created', { steps: p.steps.length });
+        return id;
+      },
+      setActivePathway: (id) =>
+        setState((prev) => (pathwayById(prev, id) ? { ...prev, activePathway: id } : prev)),
+      deletePathway: (id) =>
+        setState((prev) => ({
+          ...prev,
+          customPathways: prev.customPathways.filter((p) => p.id !== id),
+          pathways: prev.pathways.filter((p) => p.id !== id),
+          activePathway: prev.activePathway === id ? DEFAULT_PATHWAY : prev.activePathway,
+        })),
       completeStep: (stepId) => {
-        const step = confidenceBuilder.steps.find((s) => s.id === stepId);
+        const def = activePathwayOf(state);
+        const step = def.steps.find((s) => s.id === stepId);
         const apply = (d: AppState) => {
-          let pw = d.pathways.find((p) => p.id === confidenceBuilder.id);
+          let pw = d.pathways.find((p) => p.id === def.id);
           if (!pw) {
-            pw = { id: confidenceBuilder.id, userId: d.user?.id ?? '', title: confidenceBuilder.title, completedSteps: [], startedAt: new Date().toISOString() };
+            pw = { id: def.id, userId: d.user?.id ?? '', title: def.title, completedSteps: [], startedAt: new Date().toISOString() };
             d.pathways.push(pw);
           }
           if (!step || pw.completedSteps.includes(stepId)) return;
@@ -397,8 +502,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const before = new Set(state.badges);
         const newBadges = evaluateBadges(preview).filter((b) => !before.has(b));
         mutate(apply);
-        track('pathway_step_completed', { pathway: confidenceBuilder.id, step: stepId });
-        return { xp: step?.xp ?? 0, newBadges };
+        track('pathway_step_completed', { pathway: def.id.startsWith('custom-') ? 'custom' : def.id, step: stepId });
+        return { xp: step?.xp ?? 0, newBadges, pathwayId: def.id };
       },
       addEntry: (e) => {
         mutate((d) => {
@@ -424,7 +529,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setSettings: (patch) =>
         setState((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } })),
       updateUser: (patch) => setState((prev) => (prev.user ? { ...prev, user: { ...prev.user, ...patch } } : prev)),
+      nextCelebration: () => queue.current[0],
+      takeCelebration: (key) => {
+        const i = queue.current.findIndex((c) => c.key === key);
+        return i < 0 ? undefined : queue.current.splice(i, 1)[0];
+      },
+      dropBadgeCelebrations: (ids) => {
+        queue.current = queue.current
+          .filter((c) => !(c.kind === 'badge' && ids.includes(c.id)))
+          .map((c) => (c.kind === 'streak' && c.badge && ids.includes(c.badge) ? { ...c, badge: undefined } : c));
+      },
       resetAll: async () => {
+        queue.current = [];
         // Erase every key the app owns (state, queued feedback, anything added
         // later under the prefix), not just the main state key.
         const keys = await AsyncStorage.getAllKeys().catch(() => [] as readonly string[]);

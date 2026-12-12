@@ -43,6 +43,7 @@ import type { AgeRange, FocusArea, GoalType } from "../data/types";
 import { goalTypeMeta } from "../data/types";
 import { GoogleNotReady } from "../lib/cloud";
 import { useGoogleAuth } from "../lib/useGoogleAuth";
+import { planCheckpoints, type PlannedCheckpoints } from "../lib/coach";
 import { goBack } from "../lib/nav";
 import { syncDailyReminder } from "../lib/reminders";
 import { useTheme } from "../theme/ThemeProvider";
@@ -442,7 +443,8 @@ export default function Onboarding() {
     }, 380);
   };
 
-  const goalFor = () => {
+  // The goal as picked, before the planner shapes its checkpoints.
+  const baseGoal = () => {
     if (goalIdx === null) return undefined;
     const targetDate = addDays(
       new Date(),
@@ -454,14 +456,59 @@ export default function Onboarding() {
             name: custom.trim(),
             type: "wellbeing" as GoalType,
             targetDate,
-            milestones: [],
+            milestones: [] as string[],
+            custom: true,
           }
         : undefined;
     }
     const s = suggestions[goalIdx];
     return s
-      ? { name: s.name, type: s.type, targetDate, milestones: s.milestones }
+      ? { name: s.name, type: s.type, targetDate, milestones: s.milestones, custom: false }
       : undefined;
+  };
+
+  // Checkpoints planned for this person's goal while they finish onboarding.
+  // Keyed by goal and horizon, so a changed choice never gets a stale plan.
+  const [plan, setPlan] = useState<{
+    key: string;
+    status: "busy" | "ready" | "failed";
+    result?: PlannedCheckpoints;
+  } | null>(null);
+  const planKey = () => {
+    const g = baseGoal();
+    return g ? `${g.name}|${horizon}` : "";
+  };
+  const startPlan = () => {
+    const g = baseGoal();
+    if (!g || !age || !focus) return;
+    const key = planKey();
+    if (plan?.key === key && plan.status !== "failed") return;
+    setPlan({ key, status: "busy" });
+    planCheckpoints(
+      { id: "", firstName: first, ageRange: age, focus, createdAt: "" },
+      { name: g.name, type: g.custom ? undefined : g.type, targetDate: g.targetDate },
+    ).then(
+      (result) =>
+        setPlan((p) => (p?.key === key ? { key, status: "ready", result } : p)),
+      () => setPlan((p) => (p?.key === key ? { key, status: "failed" } : p)),
+    );
+  };
+  const planFor = () => (plan && plan.key === planKey() ? plan : null);
+
+  /** The goal to save: the planner's checkpoints when they're ready, else the picked ones. */
+  const goalFor = () => {
+    const g = baseGoal();
+    if (!g) return undefined;
+    const p = planFor();
+    if (p?.status === "ready" && p.result) {
+      return {
+        name: g.name,
+        type: g.custom ? p.result.type : g.type,
+        targetDate: g.targetDate,
+        milestones: p.result.checkpoints,
+      };
+    }
+    return { name: g.name, type: g.type, targetDate: g.targetDate, milestones: g.milestones };
   };
 
   const saved = useRef(false);
@@ -576,7 +623,10 @@ export default function Onboarding() {
                 goalIdx === null ||
                 (goalIdx === "custom" && custom.trim().length < 3)
               }
-              onPress={next}
+              onPress={() => {
+                startPlan();
+                next();
+              }}
             />
             <Button
               label="I’ll pick one later"
@@ -1025,6 +1075,12 @@ export default function Onboarding() {
             <View>
               {(() => {
                 const g = goalFor();
+                const p = planFor();
+                const firstCheckpoint = g?.milestones[0];
+                const firstTitle =
+                  typeof firstCheckpoint === "string"
+                    ? firstCheckpoint
+                    : firstCheckpoint?.title;
                 const r = RHYTHMS[rhythm];
                 const rows: {
                   icon: string;
@@ -1043,7 +1099,12 @@ export default function Onboarding() {
                         icon: goalTypeMeta[g.type].icon,
                         color: cat[goalTypeMeta[g.type].color],
                         title: g.name,
-                        sub: `First goal · by ${shortDate(g.targetDate)}`,
+                        sub:
+                          p?.status === "busy"
+                            ? "First goal · mapping your checkpoints…"
+                            : firstTitle
+                              ? `${g.milestones.length} checkpoints · first: “${firstTitle}”`
+                              : `First goal · by ${shortDate(g.targetDate)}`,
                       }
                     : {
                         icon: "target",

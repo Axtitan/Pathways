@@ -2,7 +2,7 @@
 // app uses it. Bad, old or tampered data must never crash the app on launch:
 // fields are repaired where it's safe, invalid items are dropped, and anything
 // unrecoverable is rejected so the caller can keep what it already has.
-import type { ModePreference, ThemeName } from '../theme/tokens';
+import type { CategoryColor, ModePreference, ThemeName } from '../theme/tokens';
 import type {
   AgeRange,
   AppState,
@@ -12,7 +12,9 @@ import type {
   JournalEntry,
   Milestone,
   Mood,
+  Pathway,
   PathwayProgress,
+  PathwayStep,
   Settings,
   User,
 } from './types';
@@ -32,7 +34,10 @@ const GOAL_TYPES: readonly GoalType[] = ['fitness', 'career', 'learning', 'wellb
 const MOODS: readonly Mood[] = ['great', 'good', 'okay', 'low', 'stressed'];
 const THEMES: readonly ThemeName[] = ['forest', 'ocean', 'sunset', 'lavender'];
 const MODES: readonly ModePreference[] = ['auto', 'dark', 'light'];
+const COLORS: readonly CategoryColor[] = ['coral', 'sunshine', 'lavender', 'teal', 'sky', 'pink', 'green'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** The built-in pathway; also where Path falls back when a custom one is gone. */
+export const DEFAULT_PATHWAY = 'confidence-builder';
 
 // Limits match the input fields, with headroom. They also cap what a tampered
 // cloud document can push into memory.
@@ -75,7 +80,51 @@ function milestone(v: unknown): Milestone | null {
   const id = str(v.id, 64);
   const title = str(v.title, MAX.milestone);
   if (!id || !title) return null;
-  return { id, title, done: v.done === true };
+  const note = str(v.note, 140)?.trim();
+  const due = isoDate(v.due);
+  return { id, title, done: v.done === true, ...(note ? { note } : {}), ...(due ? { due } : {}) };
+}
+
+function pathwayStep(v: unknown): PathwayStep | null {
+  if (!isObj(v)) return null;
+  const id = str(v.id, 64);
+  const title = str(v.title, 40);
+  const summary = str(v.summary, 220);
+  const challenge = str(v.challenge, 220);
+  const reflection = str(v.reflection, 220);
+  if (!id || !title || !summary || !challenge || !reflection) return null;
+  return {
+    id,
+    title,
+    icon: str(v.icon, 20) ?? 'star',
+    color: oneOf(v.color, COLORS) ?? 'sky',
+    summary,
+    challenge,
+    reflection,
+    minutes: int(v.minutes, 1, 120, 10),
+    xp: int(v.xp, 0, 100, 20),
+  };
+}
+
+function customPathway(v: unknown): Pathway | null {
+  if (!isObj(v)) return null;
+  const id = str(v.id, 64);
+  const title = str(v.title, 40);
+  const steps = arr(v.steps)
+    .slice(0, 12)
+    .map(pathwayStep)
+    .filter((s): s is PathwayStep => s !== null);
+  if (!id || id === DEFAULT_PATHWAY || !title || steps.length === 0) return null;
+  return {
+    id,
+    title,
+    tagline: str(v.tagline, 90) ?? '',
+    icon: str(v.icon, 20) ?? steps[0].icon,
+    color: oneOf(v.color, COLORS) ?? steps[0].color,
+    steps,
+    ...(str(v.idea, 80) ? { idea: str(v.idea, 80) } : {}),
+    ...(isoDate(v.createdAt) ? { createdAt: isoDate(v.createdAt) } : {}),
+  };
 }
 
 function goal(v: unknown): Goal | null {
@@ -193,6 +242,8 @@ export function parseState(raw: unknown, defaults: AppState): ParseResult {
         .filter((e): e is JournalEntry => e !== null),
     },
     pathways: arr(data.pathways).map(pathway).filter((p): p is PathwayProgress => p !== null),
+    customPathways: [],
+    activePathway: DEFAULT_PATHWAY,
     settings: settings(data.settings, defaults.settings),
     activityDays: days(data.activityDays),
     sparkReads: days(data.sparkReads),
@@ -200,6 +251,15 @@ export function parseState(raw: unknown, defaults: AppState): ParseResult {
     xp,
     badges: [...new Set(strings(data.badges, 64))],
   };
+
+  // Custom pathways: unique ids, at most 20 kept.
+  const seen = new Set<string>();
+  state.customPathways = arr(data.customPathways)
+    .map(customPathway)
+    .filter((p): p is Pathway => p !== null && !seen.has(p.id) && !!seen.add(p.id))
+    .slice(0, 20);
+  const active = str(data.activePathway, 64);
+  state.activePathway = active && seen.has(active) ? active : DEFAULT_PATHWAY;
 
   return { ok: true, state };
 }
