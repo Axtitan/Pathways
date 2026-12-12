@@ -41,7 +41,8 @@ import { addDays, shortDate, timeLabel } from "../data/dates";
 import { useStore } from "../data/store";
 import type { AgeRange, FocusArea, GoalType } from "../data/types";
 import { goalTypeMeta } from "../data/types";
-import { GoogleNotReady, signInWithGoogle } from "../lib/cloud";
+import { GoogleNotReady } from "../lib/cloud";
+import { useGoogleAuth } from "../lib/useGoogleAuth";
 import { goBack } from "../lib/nav";
 import { syncDailyReminder } from "../lib/reminders";
 import { useTheme } from "../theme/ThemeProvider";
@@ -327,6 +328,7 @@ function Frame({
 export default function Onboarding() {
   const { colors, cat } = useTheme();
   const { completeOnboarding, setSettings } = useStore();
+  const { signInWithGoogle } = useGoogleAuth();
 
   const [index, setIndex] = useState(0);
   const step = FLOW[index];

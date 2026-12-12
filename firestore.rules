@@ -1,0 +1,67 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVerified() {
+      return request.auth.token.email_verified == true;
+    }
+
+    // Private user state (cloud backup & sync).
+    // Only the signed-in, verified owner can read, write, or delete their document.
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && isVerified()
+        && request.resource.data.version is int
+        && request.resource.data.updatedAt == request.time
+        && request.resource.size() <= 900000;
+    }
+
+    // Anonymous feedback: create-only, strictly validated, no reads/updates/deletes from clients.
+    // Long term, move behind a rate-limited Cloud Function.
+    match /feedback/{feedbackId} {
+      allow read, update, delete: if false;
+      allow create: if request.resource.data.keys().hasOnly(['kind', 'rating', 'message', 'createdAt'])
+        && request.resource.data.kind in ['idea', 'bug', 'love']
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 0
+        && request.resource.data.rating <= 5
+        && request.resource.data.message is string
+        && request.resource.data.message.size() <= 500
+        && request.resource.data.createdAt == request.time;
+    }
+
+    // Anonymous metric events: create-only, strictly bounded.
+    // Long term, route through a Cloud Function or privacy-preserving analytics SDK.
+    match /events/{eventId} {
+      allow read, update, delete: if false;
+      allow create: if request.resource.data.event in [
+          'app_open',
+          'spark_viewed',
+          'spark_swiped',
+          'spark_liked',
+          'goal_created',
+          'goal_completed',
+          'pathway_step_completed',
+          'journal_entry_saved',
+          'feedback_sent',
+          'onboarding_completed'
+        ]
+        && request.resource.data.at == request.time
+        && request.resource.data.keys().size() <= 10;
+    }
+
+    // Default deny everything else.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

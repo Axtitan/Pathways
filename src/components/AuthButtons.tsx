@@ -77,6 +77,43 @@ export function EmailButton({ onPress, label = 'Continue with email' }: { onPres
   );
 }
 
+/** "Continue with Apple", matched in shape to the Google button. */
+export function AppleButton({ onPress, busy, label = 'Continue with Apple' }: { onPress: () => void; busy?: boolean; label?: string }) {
+  const { mode } = useTheme();
+  const dark = mode === 'dark';
+  return (
+    <Tappable
+      onPress={busy ? undefined : onPress}
+      accessibilityLabel={label}
+      accessibilityState={{ busy: !!busy }}
+      style={{
+        height: 56,
+        borderRadius: 60,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 10,
+        paddingHorizontal: 24,
+        backgroundColor: dark ? '#FFFFFF' : '#000000',
+      }}
+    >
+      {busy ? (
+        <ActivityIndicator color={dark ? '#000000' : '#FFFFFF'} />
+      ) : (
+        <Svg width={18} height={20} viewBox="0 0 18 22">
+          <Path
+            fill={dark ? '#000000' : '#FFFFFF'}
+            d="M14.94 11.58c-.02-2.09 1.71-3.1 1.79-3.15-.98-1.43-2.5-1.62-3.04-1.64-1.29-.13-2.52.76-3.18.76-.66 0-1.67-.74-2.75-.72-1.41.02-2.72.82-3.45 2.09-1.47 2.55-.38 6.32 1.05 8.39.7 1.01 1.54 2.15 2.64 2.11 1.06-.04 1.46-.68 2.74-.68 1.28 0 1.64.68 2.76.66 1.14-.02 1.86-1.03 2.55-2.05.81-1.18 1.14-2.32 1.16-2.38-.03-.01-2.25-.86-2.27-3.39zM12.84 5.39c.58-.71.97-1.69.87-2.67-.84.03-1.85.56-2.45 1.26-.54.62-1.01 1.62-.88 2.58.93.07 1.88-.47 2.46-1.17z"
+          />
+        </Svg>
+      )}
+      <T v="bodyStrong" color={dark ? '#000000' : '#FFFFFF'} style={{ fontSize: 16 }}>
+        {label}
+      </T>
+    </Tappable>
+  );
+}
+
 /** A quiet "or" between sign-in options. */
 export function OrDivider() {
   const { colors } = useTheme();

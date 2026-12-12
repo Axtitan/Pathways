@@ -13,7 +13,8 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.pathways.app"
+      "bundleIdentifier": "com.pathways.app",
+      "usesAppleSignIn": true
     },
     "android": {
       "edgeToEdgeEnabled": true,
@@ -38,7 +39,9 @@
         {
           "color": "#22E06B"
         }
-      ]
+      ],
+      "expo-web-browser",
+      "expo-apple-authentication"
     ],
     "scheme": "pathways",
     "experiments": {

@@ -1,0 +1,28 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isOwner(uid) {
+      return request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified == true;
+    }
+
+    // Private per-user files (e.g. backups, exports, or future avatars).
+    match /users/{uid}/{allPaths=**} {
+      allow read: if isOwner(uid);
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow write: if isOwner(uid)
+        && request.resource.size < 5 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('image/.*')
+          || request.resource.contentType == 'application/json'
+        );
+    }
+
+    // Default deny everything else.
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

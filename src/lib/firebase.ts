@@ -1,11 +1,12 @@
 // Firebase is optional. The app is local-first and works fully offline.
 // Add EXPO_PUBLIC_FIREBASE_* values to .env (see .env.example) to turn on
-// accounts (Auth) and cloud sync (Firestore).
+// accounts (Auth), cloud sync (Firestore), and file storage (Storage).
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, initializeAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
+import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
 const config = {
   apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
@@ -21,6 +22,7 @@ export const firebaseEnabled = Boolean(config.apiKey && config.projectId && conf
 let app: FirebaseApp | undefined;
 let auth: Auth | undefined;
 let db: Firestore | undefined;
+let storage: FirebaseStorage | undefined;
 
 function nativePersistence() {
   // getReactNativePersistence only exists in Firebase's React Native build,
@@ -45,6 +47,7 @@ export function getFirebase() {
       }
     }
     db = getFirestore(app);
+    storage = getStorage(app);
   }
-  return { app: app!, auth: auth!, db: db! };
+  return { app: app!, auth: auth!, db: db!, storage: storage! };
 }

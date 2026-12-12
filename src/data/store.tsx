@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { onAuthChange, pullState, pushState, track } from '../lib/cloud';
+import { useCallback, useContext, createContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { onAuthChange, pullState, pushState, refreshAuthUser, track } from '../lib/cloud';
 import { syncDailyReminder } from '../lib/reminders';
 import { confidenceBuilder, levelFor } from './content';
 import { dayKey, streakFrom } from './dates';
@@ -11,6 +11,58 @@ import type { AgeRange, AppState, FocusArea, Goal, GoalType, JournalEntry, Mood,
 const KEY_PREFIX = 'pathways:';
 const KEY = `${KEY_PREFIX}v1`;
 const BACKUP_KEY = `${KEY_PREFIX}unreadable-backup`;
+const storageKeyFor = (uid?: string | null) => (uid ? `${KEY}:${uid}` : KEY);
+
+function mergeById<T extends { id: string }>(primary: T[], secondary: T[]): T[] {
+  const seen = new Set(primary.map((x) => x.id));
+  return [...primary, ...secondary.filter((x) => !seen.has(x.id))];
+}
+
+function mergeStrings(a: string[], b: string[]): string[] {
+  return [...new Set([...a, ...b])];
+}
+
+function mergeStates(local: AppState, cloud: AppState): AppState {
+  const pathwayIds = mergeStrings(
+    local.pathways.map((p) => p.id),
+    cloud.pathways.map((p) => p.id),
+  );
+  const pathways = pathwayIds.map((id) => {
+    const lp = local.pathways.find((p) => p.id === id);
+    const cp = cloud.pathways.find((p) => p.id === id);
+    if (!lp) return cp!;
+    if (!cp) return lp;
+    return {
+      ...lp,
+      completedSteps: mergeStrings(lp.completedSteps, cp.completedSteps),
+      completedAt: { ...cp.completedAt, ...lp.completedAt },
+    };
+  });
+  const merged: AppState = {
+    version: local.version,
+    user: local.user ?? cloud.user,
+    goals: mergeById(local.goals, cloud.goals),
+    journal: {
+      id: local.journal.id || cloud.journal.id,
+      userId: local.user?.id ?? cloud.user?.id ?? '',
+      entries: mergeById(local.journal.entries, cloud.journal.entries).sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt),
+      ),
+    },
+    pathways,
+    settings: local.settings,
+    activityDays: mergeStrings(local.activityDays, cloud.activityDays).sort(),
+    sparkReads: mergeStrings(local.sparkReads, cloud.sparkReads).sort(),
+    reactions: {
+      liked: mergeStrings(local.reactions.liked, cloud.reactions.liked),
+      saved: mergeStrings(local.reactions.saved, cloud.reactions.saved),
+    },
+    xp: Math.max(local.xp, cloud.xp),
+    badges: mergeStrings(local.badges, cloud.badges),
+  };
+  merged.badges = evaluateBadges(merged);
+  return merged;
+}
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -68,7 +120,10 @@ type Store = {
   /** Profile edits from Settings. Not counted as activity for the streak. */
   updateUser: (patch: Partial<Pick<User, 'firstName' | 'lastName' | 'ageRange' | 'focus'>>) => void;
   resetAll: () => Promise<void>;
-  cloudUser: { uid: string; email: string | null } | null;
+  cloudUser: { uid: string; email: string | null; emailVerified: boolean } | null;
+  pendingMerge: { uid: string; cloud: AppState; local: AppState } | null;
+  resolveMerge: (choice: 'local' | 'cloud' | 'merge') => void;
+  refreshCloudUser: () => Promise<boolean>;
 };
 
 const StoreContext = createContext<Store | null>(null);
@@ -77,6 +132,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState>(initialState);
   const [ready, setReady] = useState(false);
   const [cloudUser, setCloudUser] = useState<Store['cloudUser']>(null);
+  const [pendingMerge, setPendingMerge] = useState<Store['pendingMerge']>(null);
+  const stateRef = useRef(state);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   // Load
   useEffect(() => {
@@ -105,35 +165,63 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     track('app_open');
   }, []);
 
-  // Persist locally (and to the cloud when signed in)
+  // Persist locally (uid-scoped when signed in) and to the cloud when verified & resolved.
   useEffect(() => {
     if (!ready) return;
     const t = setTimeout(() => {
+      const targetKey = storageKeyFor(cloudUser?.uid);
       // No profile means nothing worth keeping (fresh install, or just wiped):
       // don't write an empty state back after "Delete all my data".
       if (!state.user) {
-        AsyncStorage.removeItem(KEY).catch(() => {});
+        AsyncStorage.removeItem(targetKey).catch(() => {});
         return;
       }
-      AsyncStorage.setItem(KEY, JSON.stringify(state)).catch(() => {});
-      if (cloudUser) pushState(cloudUser.uid, state).catch(() => {});
+      AsyncStorage.setItem(targetKey, JSON.stringify(state)).catch(() => {});
+      if (cloudUser && cloudUser.emailVerified && !pendingMerge) {
+        pushState(cloudUser.uid, state).catch(() => {});
+      }
     }, 250);
     return () => clearTimeout(t);
-  }, [state, ready, cloudUser]);
+  }, [state, ready, cloudUser, pendingMerge]);
 
   // Cloud account (only when Firebase is configured)
   useEffect(
     () =>
       onAuthChange(async (u) => {
-        setCloudUser(u ? { uid: u.uid, email: u.email } : null);
-        if (u) {
-          const remote = await pullState(u.uid).catch(() => null);
-          // Cloud data gets the same validation as local data before it's used.
-          const result = remote == null ? null : parseState(remote, initialState());
-          if (result && !result.ok && __DEV__) console.warn('[store] cloud data rejected:', result.reason);
-          if (result?.ok && result.state.user) {
-            const cloud = result.state;
-            setState((s) => (s.user ? s : cloud));
+        setCloudUser(u ? { uid: u.uid, email: u.email, emailVerified: u.emailVerified } : null);
+        if (!u) {
+          setPendingMerge(null);
+          return;
+        }
+        // Load uid-scoped local cache if the current state is empty.
+        let localState = stateRef.current;
+        if (!localState.user) {
+          const cachedRaw = await AsyncStorage.getItem(storageKeyFor(u.uid)).catch(() => null);
+          if (cachedRaw) {
+            try {
+              const cached = parseState(JSON.parse(cachedRaw), initialState());
+              if (cached.ok && cached.state.user) {
+                localState = cached.state;
+                setState(cached.state);
+              }
+            } catch {
+              // Ignore unreadable uid cache and fall back to cloud.
+            }
+          }
+        }
+        const remote = await pullState(u.uid).catch(() => null);
+        // Cloud data gets the same validation as local data before it's used.
+        const result = remote == null ? null : parseState(remote, initialState());
+        if (result && !result.ok && __DEV__) console.warn('[store] cloud data rejected:', result.reason);
+        if (result?.ok && result.state.user) {
+          const cloud = result.state;
+          const cloudProfile = result.state.user;
+          if (!localState.user) {
+            setState(cloud);
+          } else if (localState.user.id !== cloudProfile.id) {
+            // Both device data and account data exist from different profiles:
+            // ask the user before overwriting either side (F-1).
+            setPendingMerge({ uid: u.uid, cloud, local: localState });
           }
         }
       }),
@@ -179,6 +267,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       streak,
       level,
       cloudUser,
+      pendingMerge,
+      resolveMerge: (choice) => {
+        if (!pendingMerge) return;
+        const next =
+          choice === 'cloud'
+            ? pendingMerge.cloud
+            : choice === 'local'
+              ? pendingMerge.local
+              : mergeStates(pendingMerge.local, pendingMerge.cloud);
+        setState(next);
+        setPendingMerge(null);
+      },
+      refreshCloudUser: async () => {
+        const refreshed = await refreshAuthUser().catch(() => null);
+        if (refreshed) {
+          setCloudUser({ uid: refreshed.uid, email: refreshed.email, emailVerified: refreshed.emailVerified });
+          return refreshed.emailVerified;
+        }
+        return false;
+      },
       completeOnboarding: ({ firstName, ageRange, focus, goal }) => {
         mutate((d) => {
           const id = uid();
@@ -314,10 +422,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const ours = keys.filter((k) => k.startsWith(KEY_PREFIX));
         await AsyncStorage.multiRemove(ours.length ? [...ours] : [KEY]).catch(() => AsyncStorage.removeItem(KEY));
         await syncDailyReminder(false, 0, 0).catch(() => {});
+        setPendingMerge(null);
         setState(initialState());
       },
     };
-  }, [state, ready, cloudUser, mutate]);
+  }, [state, ready, cloudUser, pendingMerge, mutate, streak, level]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }

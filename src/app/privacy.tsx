@@ -12,7 +12,7 @@ import {
   Tappable,
 } from "../components/ui";
 import { useStore } from "../data/store";
-import { signOut } from "../lib/cloud";
+import { deleteAccount, RequiresRecentLogin, signOut } from "../lib/cloud";
 import { useTheme } from "../theme/ThemeProvider";
 
 function Point({
@@ -44,6 +44,22 @@ export default function Privacy() {
   const { state, resetAll, cloudUser } = useStore();
 
   const wipe = async () => {
+    try {
+      if (cloudUser) {
+        await deleteAccount();
+      }
+    } catch (e) {
+      const message =
+        e instanceof RequiresRecentLogin
+          ? e.message
+          : "Could not delete your cloud account right now. Please try again.";
+      if (Platform.OS === "web") {
+        window.alert(message);
+      } else {
+        Alert.alert("Couldn’t delete account", message);
+      }
+      return;
+    }
     await signOut().catch(() => {});
     await resetAll();
     router.dismissAll();
