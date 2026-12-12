@@ -18,6 +18,7 @@ import {
 } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 import { useTheme } from "../theme/ThemeProvider";
 import {
   alpha,
@@ -27,7 +28,12 @@ import {
   type TypeVariant,
 } from "../theme/tokens";
 import { Icon, type IconName } from "./Icon";
-import { MIN_FLOATING_TAB_BAR, useFloatingTabBar } from "./TabChrome";
+import {
+  type FloatingBar,
+  MIN_FLOATING_TAB_BAR,
+  tabBarFootprint,
+  useFloatingTabBar,
+} from "./TabChrome";
 
 export const MAX_WIDTH = 520;
 
@@ -712,20 +718,21 @@ type ScreenProps = {
   padBottom?: number;
   /**
    * Content pinned to the bottom of the screen. Pass a function to receive the
-   * height of anything floating over the bottom edge (the iOS Liquid Glass tab
-   * bar) so the footer can sit above it.
+   * height of anything floating over the bottom edge (the tab bar) so the
+   * footer can sit above it.
    */
   footer?: ReactNode | ((bottomInset: number) => ReactNode);
 };
 
 export function Screen(props: ScreenProps) {
   const floating = useFloatingTabBar();
-  if (!floating) return <ScreenBody {...props} floating={false} />;
+  if (floating !== "native")
+    return <ScreenBody {...props} floating={floating} />;
   // A nested provider measures this screen's own native safe area, which on iOS
   // includes the floating tab bar, so content can scroll underneath the glass.
   return (
     <SafeAreaProvider style={{ flex: 1 }}>
-      <ScreenBody {...props} floating />
+      <ScreenBody {...props} floating="native" />
     </SafeAreaProvider>
   );
 }
@@ -736,12 +743,15 @@ function ScreenBody({
   padBottom = 32,
   footer,
   floating,
-}: ScreenProps & { floating: boolean }) {
+}: ScreenProps & { floating: FloatingBar }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const bottom = floating
-    ? Math.max(insets.bottom, MIN_FLOATING_TAB_BAR)
-    : insets.bottom;
+  const bottom =
+    floating === "native"
+      ? Math.max(insets.bottom, MIN_FLOATING_TAB_BAR)
+      : floating === "custom"
+        ? tabBarFootprint(insets.bottom)
+        : insets.bottom;
   const inner = (
     <View
       style={{
@@ -769,6 +779,21 @@ function ScreenBody({
       ) : (
         inner
       )}
+      {floating === "custom" ? (
+        // Content fades out as it slides under the floating bar.
+        <LinearGradient
+          pointerEvents="none"
+          colors={[alpha(colors.bg, 0), alpha(colors.bg, 0.92)]}
+          locations={[0, 0.7]}
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: bottom + 20,
+          }}
+        />
+      ) : null}
       {typeof footer === "function" ? footer(bottom) : footer}
     </View>
   );

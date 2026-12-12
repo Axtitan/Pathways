@@ -16,7 +16,7 @@ export default function TabsLayout() {
   // so automatic content insets are turned off to avoid double padding.
   if (Platform.OS === 'ios') {
     return (
-      <FloatingTabBarContext.Provider value>
+      <FloatingTabBarContext.Provider value="native">
         <NativeTabs tintColor={colors.primary} disableTransparentOnScrollEdge>
           <NativeTabs.Trigger name="index" disableAutomaticContentInsets>
             <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} />
@@ -45,17 +45,19 @@ export default function TabsLayout() {
     );
   }
 
-  // Android + web: the custom tab bar from the Figma design.
+  // Android + web: our floating glass bar (TabBar.tsx).
   return (
-    <Tabs
-      tabBar={(props) => <TabBar {...(props as unknown as Parameters<typeof TabBar>[0])} />}
-      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
-    >
-      <Tabs.Screen name="index" options={{ title: 'Home' }} />
-      <Tabs.Screen name="goals" options={{ title: 'Goals' }} />
-      <Tabs.Screen name="path" options={{ title: 'Path' }} />
-      <Tabs.Screen name="journal" options={{ title: 'Journal' }} />
-      <Tabs.Screen name="me" options={{ title: 'Me' }} />
-    </Tabs>
+    <FloatingTabBarContext.Provider value="custom">
+      <Tabs
+        tabBar={(props) => <TabBar {...(props as unknown as Parameters<typeof TabBar>[0])} />}
+        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }}
+      >
+        <Tabs.Screen name="index" options={{ title: 'Home' }} />
+        <Tabs.Screen name="goals" options={{ title: 'Goals' }} />
+        <Tabs.Screen name="path" options={{ title: 'Path' }} />
+        <Tabs.Screen name="journal" options={{ title: 'Journal' }} />
+        <Tabs.Screen name="me" options={{ title: 'Me' }} />
+      </Tabs>
+    </FloatingTabBarContext.Provider>
   );
 }
