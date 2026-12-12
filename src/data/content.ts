@@ -1,5 +1,5 @@
 import type { CategoryColor } from '../theme/tokens';
-import type { FocusArea, GoalType } from './types';
+import type { FocusArea, GoalType, Pathway } from './types';
 
 export type SparkCard = {
   id: string;
@@ -69,26 +69,7 @@ export function promptForDay(offset = 0, date = new Date()) {
   return journalPrompts[(dayIndex(date) + offset) % journalPrompts.length];
 }
 
-export type PathwayStep = {
-  id: string;
-  title: string;
-  icon: string;
-  color: CategoryColor;
-  summary: string;
-  challenge: string;
-  reflection: string;
-  minutes: number;
-  xp: number;
-};
-
-export type Pathway = {
-  id: string;
-  title: string;
-  tagline: string;
-  color: CategoryColor;
-  icon: string;
-  steps: PathwayStep[];
-};
+export type { Pathway, PathwayStep } from './types';
 
 export const confidenceBuilder: Pathway = {
   id: 'confidence-builder',

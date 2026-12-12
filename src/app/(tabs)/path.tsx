@@ -1,6 +1,14 @@
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { FlatList, Pressable, useWindowDimensions, View } from "react-native";
+import {
+  Alert,
+  FlatList,
+  Platform,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Icon } from "../../components/Icon";
 import {
   Bubble,
@@ -13,6 +21,8 @@ import {
   Screen,
   SectionHeader,
   T,
+  Tappable,
+  tap,
 } from "../../components/ui";
 import {
   comingSoonPathways,
@@ -20,18 +30,33 @@ import {
   levelFor,
   type PathwayStep,
 } from "../../data/content";
-import { useStore } from "../../data/store";
+import { activePathwayOf, useStore } from "../../data/store";
 import { useSingleFlight } from "../../lib/useSingleFlight";
 import { useTheme } from "../../theme/ThemeProvider";
 import { alpha, fonts } from "../../theme/tokens";
 
+function confirmRemove(title: string, onYes: () => void) {
+  const msg = `Remove "${title}"? Its steps and progress will be deleted.`;
+  if (Platform.OS === "web") {
+    if (window.confirm(msg)) onYes();
+    return;
+  }
+  Alert.alert(msg, undefined, [
+    { text: "Cancel", style: "cancel" },
+    { text: "Remove", style: "destructive", onPress: () => { tap(); onYes(); } },
+  ]);
+}
+
 export default function Path() {
   const { colors, cat, mode } = useTheme();
   const { width } = useWindowDimensions();
-  const { state, completeStep } = useStore();
-  const pw = state.pathways.find((p) => p.id === confidenceBuilder.id);
+  const { state, completeStep, setActivePathway, deletePathway } = useStore();
+  const pathway = activePathwayOf(state);
+  const isCustom = pathway.id !== confidenceBuilder.id;
+  const pw = state.pathways.find((p) => p.id === pathway.id);
   const done = pw?.completedSteps ?? [];
-  const steps = confidenceBuilder.steps;
+  const steps = pathway.steps;
+  const allPathways = [confidenceBuilder, ...state.customPathways];
   const currentIdx = Math.min(done.length, steps.length - 1);
   const allDone = done.length === steps.length;
   const level = levelFor(state.xp);
@@ -41,13 +66,12 @@ export default function Path() {
   const [visible, setVisible] = useState(currentIdx);
 
   useEffect(() => {
-    const t = setTimeout(
-      () =>
-        listRef.current?.scrollToIndex({ index: currentIdx, animated: false }),
-      50,
-    );
+    const t = setTimeout(() => {
+      listRef.current?.scrollToIndex({ index: currentIdx, animated: false });
+      setVisible(currentIdx);
+    }, 50);
     return () => clearTimeout(t);
-  }, [currentIdx]);
+  }, [currentIdx, pathway.id]);
 
   const onViewable = useRef(
     ({ viewableItems }: { viewableItems: { index?: number | null }[] }) => {
@@ -68,6 +92,7 @@ export default function Path() {
       pathname: "/celebrate",
       params: {
         kind: "step",
+        pathwayId: pathway.id,
         stepId: step.id,
         xp: String(xp),
         badges: newBadges.join(","),
@@ -123,10 +148,51 @@ export default function Path() {
     >
       <View style={{ gap: 4 }}>
         <T v="display" accessibilityRole="header">
-          {confidenceBuilder.title}
+          {pathway.title}
         </T>
-        <T c="muted">{confidenceBuilder.tagline}</T>
+        <T c="muted">{pathway.tagline}</T>
       </View>
+
+      {allPathways.length > 1 ? (
+        <View style={{ marginHorizontal: -24 }}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ paddingHorizontal: 24, gap: 8 }}
+            accessibilityRole="tablist"
+          >
+            {allPathways.map((p) => {
+              const sel = p.id === pathway.id;
+              const pc = cat[p.color];
+              return (
+                <Tappable
+                  key={p.id}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: sel }}
+                  accessibilityLabel={p.title}
+                  onPress={() => setActivePathway(p.id)}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    paddingHorizontal: 14,
+                    paddingVertical: 9,
+                    borderRadius: 99,
+                    borderWidth: 1.5,
+                    borderColor: sel ? pc : colors.border,
+                    backgroundColor: sel ? alpha(pc, 0.16) : colors.surface,
+                  }}
+                >
+                  <Icon name={p.icon} size={15} color={sel ? pc : colors.muted} />
+                  <T v="label" color={sel ? colors.text : colors.muted}>
+                    {p.title}
+                  </T>
+                </Tappable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
 
       {/* Level gold patch + XP bar beside it */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -340,6 +406,31 @@ export default function Path() {
       </Card>
 
       <SectionHeader title="More pathways" />
+      <Tappable
+        onPress={() => router.push("/pathway/new")}
+        accessibilityLabel="Make your own pathway"
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 14,
+          padding: 18,
+          borderRadius: 24,
+          borderWidth: 1.5,
+          borderStyle: "dashed",
+          borderColor: alpha(colors.primary, 0.6),
+          backgroundColor: alpha(colors.primary, 0.07),
+        }}
+      >
+        <Bubble icon="sparkle" color={colors.primary} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <T v="bodyStrong">Make your own pathway</T>
+          <T v="caption" c="muted">
+            Tell us what you want to get better at. We’ll design the steps
+            around you.
+          </T>
+        </View>
+        <Icon name="chevronRight" size={18} color={colors.muted} />
+      </Tappable>
       <View style={{ flexDirection: "row", gap: 12 }}>
         {comingSoonPathways.map((p) => (
           <Card key={p.id} style={{ flex: 1, gap: 10, opacity: 0.75 }}>
@@ -349,6 +440,18 @@ export default function Path() {
           </Card>
         ))}
       </View>
+
+      {isCustom ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => confirmRemove(pathway.title, () => deletePathway(pathway.id))}
+          style={{ alignSelf: "center", padding: 10 }}
+        >
+          <T v="label" color={cat.coral}>
+            Remove “{pathway.title}”
+          </T>
+        </Pressable>
+      ) : null}
     </Screen>
   );
 }

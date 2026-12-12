@@ -266,6 +266,8 @@ export type MetricEvent =
   | 'goal_created'
   | 'goal_completed'
   | 'pathway_step_completed'
+  | 'pathway_created'
+  | 'checkpoints_planned'
   | 'journal_entry_saved'
   | 'feedback_sent'
   | 'onboarding_completed';

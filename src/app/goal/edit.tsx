@@ -1,15 +1,18 @@
 import { goBack } from '../../lib/nav';
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, View } from 'react-native';
 import { Field } from '../../components/Field';
 import { Icon } from '../../components/Icon';
+import { Arrive, PlanButton, PlanNote, PlanSkeleton } from '../../components/Planner';
+import { coachErrorOf, coachErrorText, planCheckpoints } from '../../lib/coach';
 import { Button, IconButton, Screen, T, tap } from '../../components/ui';
 import { addDays, daysUntil, shortDate } from '../../data/dates';
 import { useStore } from '../../data/store';
 import { useSingleFlight } from '../../lib/useSingleFlight';
-import { goalTypeMeta, type GoalType } from '../../data/types';
+import { goalTypeMeta, type DraftMilestone, type GoalType } from '../../data/types';
 import { useTheme } from '../../theme/ThemeProvider';
+import { fonts } from '../../theme/tokens';
 
 const horizons = [
   { label: '1 week', days: 7 },
@@ -40,7 +43,42 @@ export default function EditGoal() {
   const [name, setName] = useState(existing?.name ?? '');
   const [kind, setKind] = useState<GoalType>(existing?.type ?? 'learning');
   const [target, setTarget] = useState(existing?.targetDate ?? addDays(new Date(), 30).toISOString());
-  const [milestones, setMilestones] = useState<string[]>(['', '']);
+  const [milestones, setMilestones] = useState<DraftMilestone[]>([{ title: '' }, { title: '' }]);
+  // The planner may pick the goal type, but never over one the person chose.
+  const [kindTouched, setKindTouched] = useState(Boolean(existing));
+  const [planning, setPlanning] = useState(false);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const [planned, setPlanned] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+
+  const plan = async () => {
+    if (!state.user || name.trim().length < 3 || planning) return;
+    pending.current?.abort();
+    const ctrl = new AbortController();
+    pending.current = ctrl;
+    setPlanning(true);
+    setPlanError(null);
+    try {
+      const result = await planCheckpoints(
+        state.user,
+        { name, type: kindTouched ? kind : undefined, targetDate: target },
+        ctrl.signal,
+      );
+      if (ctrl.signal.aborted) return;
+      setMilestones(result.checkpoints);
+      if (!kindTouched) setKind(result.type);
+      setPlanned(true);
+      tap('success');
+    } catch (e) {
+      if (!ctrl.signal.aborted) setPlanError(coachErrorText[coachErrorOf(e)]);
+    } finally {
+      if (pending.current === ctrl) {
+        pending.current = null;
+        setPlanning(false);
+      }
+    }
+  };
 
   const save = () => {
     if (!name.trim()) return;
@@ -88,7 +126,7 @@ export default function EditGoal() {
                 key={t}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: sel }}
-                onPress={() => { tap(); setKind(t); }}
+                onPress={() => { tap(); setKind(t); setKindTouched(true); }}
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
@@ -146,24 +184,69 @@ export default function EditGoal() {
       </View>
 
       {!existing ? (
-        <View style={{ gap: 10 }}>
-          <T v="label" c="muted">
-            Milestones (small steps to get there)
-          </T>
-          {milestones.map((m, i) => (
-            <Field
-              key={i}
-              placeholder={i === 0 ? 'e.g. Run 1K without stopping' : 'Next step…'}
-              value={m}
-              onChangeText={(v) => setMilestones((all) => all.map((x, j) => (j === i ? v : x)))}
-              maxLength={60}
-            />
-          ))}
-          {milestones.length < 8 ? (
-            <Pressable onPress={() => setMilestones((all) => [...all, ''])} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityRole="button">
+        <View style={{ gap: 12 }}>
+          <View style={{ gap: 4 }}>
+            <T v="label" c="muted">
+              Checkpoints
+            </T>
+            <T v="caption" c="muted">
+              Small steps on the way there. Write your own, or let the planner map them out for this exact goal.
+            </T>
+          </View>
+          <PlanButton
+            label={planned ? 'Try different ones' : 'Plan them for me'}
+            busyLabel="Mapping your checkpoints…"
+            busy={planning}
+            disabled={name.trim().length < 3}
+            onPress={plan}
+          />
+          {planError ? <PlanNote text={planError} onRetry={planError === coachErrorText.not_ready ? undefined : plan} /> : null}
+          {planning ? (
+            <PlanSkeleton rows={4} />
+          ) : (
+            milestones.map((m, i) => (
+              <Arrive key={planned ? `p${i}-${m.title}` : i} index={planned ? i : 0}>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+                  <View style={{ flex: 1, gap: 6 }}>
+                    <Field
+                      placeholder={i === 0 ? 'e.g. Run 1K without stopping' : 'Next step…'}
+                      value={m.title}
+                      accessibilityLabel={`Checkpoint ${i + 1}`}
+                      onChangeText={(v) => setMilestones((all) => all.map((x, j) => (j === i ? { ...x, title: v } : x)))}
+                      maxLength={60}
+                    />
+                    {m.note || m.due ? (
+                      <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 6, alignItems: 'flex-start' }}>
+                        {m.due ? (
+                          <T v="caption" color={cat.sky} style={{ fontFamily: fonts.bold }}>
+                            by {shortDate(m.due)}
+                          </T>
+                        ) : null}
+                        {m.note ? (
+                          <T v="caption" c="muted" style={{ flex: 1 }}>
+                            {m.note}
+                          </T>
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </View>
+                  {milestones.length > 1 ? (
+                    <IconButton
+                      icon="x"
+                      label={`Remove checkpoint ${i + 1}`}
+                      color={colors.muted}
+                      onPress={() => setMilestones((all) => all.filter((_, j) => j !== i))}
+                    />
+                  ) : null}
+                </View>
+              </Arrive>
+            ))
+          )}
+          {milestones.length < 8 && !planning ? (
+            <Pressable onPress={() => setMilestones((all) => [...all, { title: '' }])} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessibilityRole="button">
               <Icon name="plus" size={16} color={colors.primary} />
               <T v="label" c="primary">
-                Add milestone
+                Add checkpoint
               </T>
             </Pressable>
           ) : null}

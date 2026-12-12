@@ -6,7 +6,7 @@ import { Confetti } from "../components/Confetti";
 import { Icon } from "../components/Icon";
 import { Button, Chip, MAX_WIDTH, Patch, T, tap } from "../components/ui";
 import { badgeCatalog, confidenceBuilder } from "../data/content";
-import { useStore } from "../data/store";
+import { pathwayById, useStore } from "../data/store";
 import { useTheme } from "../theme/ThemeProvider";
 import { alpha } from "../theme/tokens";
 
@@ -21,21 +21,30 @@ const headlines: Record<string, string> = {
 
 export default function Celebrate() {
   const { colors, cat } = useTheme();
-  const { streak } = useStore();
+  const { state, streak, dropBadgeCelebrations } = useStore();
   const p = useLocalSearchParams<{
     kind?: string;
+    pathwayId?: string;
     stepId?: string;
     xp?: string;
     badges?: string;
     title?: string;
   }>();
   const isGoal = p.kind === "goal";
-  const step = confidenceBuilder.steps.find((s) => s.id === p.stepId);
+  const pathway =
+    (p.pathwayId && pathwayById(state, p.pathwayId)) || confidenceBuilder;
+  const step = pathway.steps.find((s) => s.id === p.stepId);
   const color = isGoal ? cat.teal : step ? cat[step.color] : colors.primary;
   const newBadges = badgeCatalog.filter((b) =>
     (p.badges ?? "").split(",").includes(b.id),
   );
-  const idx = step ? confidenceBuilder.steps.indexOf(step) + 1 : 0;
+  const idx = step ? pathway.steps.indexOf(step) + 1 : 0;
+  // Patches shown here don't need their own congratulations screen afterwards.
+  const shownBadges = p.badges ?? "";
+  useEffect(() => {
+    if (shownBadges) dropBadgeCelebrations(shownBadges.split(","));
+  }, [shownBadges, dropBadgeCelebrations]);
+  const custom = pathway.id !== confidenceBuilder.id;
 
   const pop = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -115,12 +124,16 @@ export default function Celebrate() {
           />
         </View>
         <T v="display" center accessibilityRole="header">
-          {isGoal ? "Goal crushed!" : step ? headlines[step.id] : "Nice work!"}
+          {isGoal
+            ? "Goal crushed!"
+            : step && !custom && headlines[step.id]
+              ? headlines[step.id]
+              : "Step stitched!"}
         </T>
         <T c="muted" center>
           {isGoal
             ? `You completed "${p.title}". Take a second to feel proud. You earned it.`
-            : `Step ${idx} of ${confidenceBuilder.title} is stitched. That took real courage. Want to capture how it felt?`}
+            : `Step ${idx} of ${pathway.title} is stitched. That took real ${custom ? "effort" : "courage"}. Want to capture how it felt?`}
         </T>
         <View
           style={{

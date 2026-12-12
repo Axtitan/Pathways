@@ -5,9 +5,9 @@ import { Icon } from '../../components/Icon';
 import { SparkDeck } from '../../components/SparkDeck';
 import { StreakSash } from '../../components/StreakSash';
 import { Bubble, Card, Patch, ProgressBar, Screen, SectionHeader, T, Tappable } from '../../components/ui';
-import { confidenceBuilder, sparksForDay } from '../../data/content';
+import { sparksForDay } from '../../data/content';
 import { dayKey, daysUntil, greeting, shortDate } from '../../data/dates';
-import { useStore } from '../../data/store';
+import { activePathwayOf, useStore } from '../../data/store';
 import { goalTypeMeta } from '../../data/types';
 import { track } from '../../lib/cloud';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -29,9 +29,10 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const pw = state.pathways.find((p) => p.id === confidenceBuilder.id);
+  const pathway = activePathwayOf(state);
+  const pw = state.pathways.find((p) => p.id === pathway.id);
   const doneSteps = pw?.completedSteps ?? [];
-  const nextStep = confidenceBuilder.steps.find((s) => !doneSteps.includes(s.id));
+  const nextStep = pathway.steps.find((s) => !doneSteps.includes(s.id));
   const stepDoneToday = Object.values(pw?.completedAt ?? {}).some((iso) => dayKey(new Date(iso)) === today);
   const reflectedToday = state.journal.entries.some((e) => dayKey(new Date(e.createdAt)) === today);
   const sparkRead = state.sparkReads.includes(today);
@@ -146,17 +147,17 @@ export default function Home() {
       </Card>
 
       <SectionHeader title="Your pathway" action="See all" onAction={() => router.navigate('/(tabs)/path')} />
-      <Tappable onPress={() => router.navigate('/(tabs)/path')} accessibilityLabel="Open Confidence Builder pathway">
+      <Tappable onPress={() => router.navigate('/(tabs)/path')} accessibilityLabel={`Open ${pathway.title} pathway`}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22 }}>
-          <Patch status="done" icon={confidenceBuilder.icon} color={cat.coral} size={46} />
+          <Patch status="done" icon={pathway.icon} color={cat[pathway.color]} size={46} />
           <View style={{ flex: 1, gap: 6 }}>
-            <T v="bodyStrong">{confidenceBuilder.title}</T>
+            <T v="bodyStrong">{pathway.title}</T>
             <T v="caption" c="muted">
               {nextStep
-                ? `Step ${doneSteps.length + 1} of ${confidenceBuilder.steps.length} · ${nextStep.title}`
-                : 'Completed! All 6 steps stitched'}
+                ? `Step ${doneSteps.length + 1} of ${pathway.steps.length} · ${nextStep.title}`
+                : `Completed! All ${pathway.steps.length} steps stitched`}
             </T>
-            <ProgressBar value={doneSteps.length / confidenceBuilder.steps.length} color={cat.coral} height={6} />
+            <ProgressBar value={doneSteps.length / pathway.steps.length} color={cat[pathway.color]} height={6} />
           </View>
           <Icon name="chevronRight" size={20} color={colors.muted} />
         </Card>

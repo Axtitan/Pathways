@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LayoutAnimation,
   Platform,
@@ -9,6 +9,14 @@ import {
   View,
 } from "react-native";
 import { Icon } from "../../components/Icon";
+import {
+  Arrive,
+  CheckpointCard,
+  PlanButton,
+  PlanNote,
+  PlanSkeleton,
+} from "../../components/Planner";
+import { coachErrorOf, coachErrorText, planCheckpoints } from "../../lib/coach";
 import {
   Card,
   Checkbox,
@@ -23,7 +31,7 @@ import {
 } from "../../components/ui";
 import { daysUntil, shortDate } from "../../data/dates";
 import { useStore } from "../../data/store";
-import { goalTypeMeta, type Goal } from "../../data/types";
+import { goalTypeMeta, type DraftMilestone, type Goal } from "../../data/types";
 import { useTheme } from "../../theme/ThemeProvider";
 import { alpha, fonts } from "../../theme/tokens";
 
@@ -36,6 +44,145 @@ const pctOf = (g: Goal) =>
     : g.completedAt
       ? 1
       : 0;
+
+/** Asks the planner for a goal's first checkpoints, or the next few once some exist. */
+function GoalPlanner({ goal }: { goal: Goal }) {
+  const { colors } = useTheme();
+  const { state, addMilestones } = useStore();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [ideas, setIdeas] = useState<DraftMilestone[]>([]);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+
+  const first = goal.milestones.length === 0;
+  const run = async () => {
+    if (!state.user || busy) return;
+    const ctrl = new AbortController();
+    pending.current = ctrl;
+    setBusy(true);
+    setError(null);
+    setIdeas([]);
+    try {
+      const plan = await planCheckpoints(
+        state.user,
+        {
+          name: goal.name,
+          type: goal.type,
+          targetDate: goal.targetDate,
+          existing: goal.milestones,
+        },
+        ctrl.signal,
+      );
+      if (!ctrl.signal.aborted) {
+        LayoutAnimation.easeInEaseOut();
+        setIdeas(plan.checkpoints);
+      }
+    } catch (e) {
+      if (!ctrl.signal.aborted) setError(coachErrorText[coachErrorOf(e)]);
+    } finally {
+      if (pending.current === ctrl) {
+        pending.current = null;
+        setBusy(false);
+      }
+    }
+  };
+
+  const take = (items: DraftMilestone[]) => {
+    tap("success");
+    LayoutAnimation.easeInEaseOut();
+    addMilestones(goal.id, items);
+    setIdeas((all) => all.filter((x) => !items.includes(x)));
+  };
+
+  if (goal.completedAt) return null;
+  return (
+    <View style={{ gap: 10 }}>
+      {ideas.length === 0 ? (
+        <PlanButton
+          label={first ? "Plan checkpoints for me" : "Suggest what's next"}
+          busyLabel={first ? "Mapping your checkpoints…" : "Looking at your progress…"}
+          busy={busy}
+          onPress={run}
+        />
+      ) : null}
+      {error ? (
+        <PlanNote
+          text={error}
+          onRetry={error === coachErrorText.not_ready ? undefined : run}
+        />
+      ) : null}
+      {busy ? <PlanSkeleton rows={first ? 4 : 2} /> : null}
+      {ideas.length > 0 ? (
+        <View style={{ gap: 10 }}>
+          <T v="overline" c="muted">
+            {first ? "Suggested checkpoints" : "Suggested next"}
+          </T>
+          {ideas.map((m, i) => (
+            <Arrive key={`${m.title}-${i}`} index={i}>
+              <CheckpointCard
+                item={m}
+                index={goal.milestones.length + i}
+                trailing={
+                  <Tappable
+                    accessibilityLabel={`Add ${m.title}`}
+                    onPress={() => take([m])}
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 17,
+                      backgroundColor: alpha(colors.primary, 0.14),
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Icon name="plus" size={16} color={colors.primary} />
+                  </Tappable>
+                }
+              />
+            </Arrive>
+          ))}
+          <View style={{ flexDirection: "row", gap: 16, alignItems: "center" }}>
+            <Tappable
+              accessibilityLabel="Add all suggested checkpoints"
+              onPress={() => take(ideas)}
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                paddingHorizontal: 14,
+                paddingVertical: 9,
+                borderRadius: 99,
+                backgroundColor: colors.text,
+              }}
+            >
+              <Icon name="check" size={15} color={colors.bg} />
+              <T v="label" color={colors.bg}>
+                Add {ideas.length > 1 ? `all ${ideas.length}` : "it"}
+              </T>
+            </Tappable>
+            <Tappable accessibilityLabel="Try different suggestions" onPress={run}>
+              <T v="label" c="muted">
+                Try different ones
+              </T>
+            </Tappable>
+            <Tappable
+              accessibilityLabel="Dismiss suggestions"
+              onPress={() => {
+                LayoutAnimation.easeInEaseOut();
+                setIdeas([]);
+              }}
+            >
+              <T v="label" c="muted">
+                Not now
+              </T>
+            </Tappable>
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 function GoalCard({
   goal,
@@ -158,7 +305,7 @@ function GoalCard({
           <View style={{ height: 1, backgroundColor: colors.border }} />
           {goal.milestones.length === 0 ? (
             <T v="label" c="muted">
-              Break it into small milestones. Each one you tick earns XP.
+              Break it into small checkpoints. Each one you tick earns XP.
             </T>
           ) : null}
           {goal.milestones.map((m) => (
@@ -178,25 +325,35 @@ function GoalCard({
               style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
             >
               <Checkbox checked={m.done} color={c} />
-              <T
-                v="label"
-                c={m.done ? "muted" : "text"}
-                style={[
-                  { flex: 1 },
-                  m.done && { textDecorationLine: "line-through" },
-                ]}
-              >
-                {m.title}
-              </T>
+              <View style={{ flex: 1, gap: 2 }}>
+                <T
+                  v="label"
+                  c={m.done ? "muted" : "text"}
+                  style={m.done ? { textDecorationLine: "line-through" } : undefined}
+                >
+                  {m.title}
+                </T>
+                {!m.done && (m.note || m.due) ? (
+                  <T v="caption" c="muted">
+                    {m.due ? (
+                      <T v="caption" color={cat.sky} style={{ fontFamily: fonts.bold }}>
+                        {`by ${shortDate(m.due)}`}
+                        {m.note ? " · " : ""}
+                      </T>
+                    ) : null}
+                    {m.note ?? ""}
+                  </T>
+                ) : null}
+              </View>
             </Pressable>
           ))}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <TextInput
               value={draft}
               onChangeText={setDraft}
-              placeholder="Add a milestone…"
+              placeholder="Add a checkpoint…"
               placeholderTextColor={colors.muted}
-              accessibilityLabel="New milestone"
+              accessibilityLabel="New checkpoint"
               onSubmitEditing={() => {
                 addMilestone(goal.id, draft);
                 setDraft("");
@@ -219,7 +376,7 @@ function GoalCard({
               }
             />
             <Tappable
-              accessibilityLabel="Add milestone"
+              accessibilityLabel="Add checkpoint"
               onPress={() => {
                 addMilestone(goal.id, draft);
                 setDraft("");
@@ -236,6 +393,7 @@ function GoalCard({
               <Icon name="plus" size={18} color={colors.bg} />
             </Tappable>
           </View>
+          <GoalPlanner goal={goal} />
           <Tappable
             onPress={() =>
               router.push({ pathname: "/goal/edit", params: { id: goal.id } })
