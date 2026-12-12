@@ -495,9 +495,9 @@ export default function Onboarding() {
   const withGoogle = async () => {
     setGoogleNote(null);
     setGoogleBusy(true);
-    save();
     try {
       await signInWithGoogle();
+      save();
       tap("success");
       router.replace("/(tabs)");
     } catch (e) {

@@ -121,6 +121,7 @@ type Store = {
   updateUser: (patch: Partial<Pick<User, 'firstName' | 'lastName' | 'ageRange' | 'focus'>>) => void;
   resetAll: () => Promise<void>;
   cloudUser: { uid: string; email: string | null; emailVerified: boolean } | null;
+  authHydrating: boolean;
   pendingMerge: { uid: string; cloud: AppState; local: AppState } | null;
   resolveMerge: (choice: 'local' | 'cloud' | 'merge') => void;
   refreshCloudUser: () => Promise<boolean>;
@@ -132,6 +133,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState>(initialState);
   const [ready, setReady] = useState(false);
   const [cloudUser, setCloudUser] = useState<Store['cloudUser']>(null);
+  const [authHydrating, setAuthHydrating] = useState(false);
   const [pendingMerge, setPendingMerge] = useState<Store['pendingMerge']>(null);
   const stateRef = useRef(state);
   useEffect(() => {
@@ -191,38 +193,44 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setCloudUser(u ? { uid: u.uid, email: u.email, emailVerified: u.emailVerified } : null);
         if (!u) {
           setPendingMerge(null);
+          setAuthHydrating(false);
           return;
         }
-        // Load uid-scoped local cache if the current state is empty.
-        let localState = stateRef.current;
-        if (!localState.user) {
-          const cachedRaw = await AsyncStorage.getItem(storageKeyFor(u.uid)).catch(() => null);
-          if (cachedRaw) {
-            try {
-              const cached = parseState(JSON.parse(cachedRaw), initialState());
-              if (cached.ok && cached.state.user) {
-                localState = cached.state;
-                setState(cached.state);
+        setAuthHydrating(true);
+        try {
+          // Load uid-scoped local cache if the current state is empty.
+          let localState = stateRef.current;
+          if (!localState.user) {
+            const cachedRaw = await AsyncStorage.getItem(storageKeyFor(u.uid)).catch(() => null);
+            if (cachedRaw) {
+              try {
+                const cached = parseState(JSON.parse(cachedRaw), initialState());
+                if (cached.ok && cached.state.user) {
+                  localState = cached.state;
+                  setState(cached.state);
+                }
+              } catch {
+                // Ignore unreadable uid cache and fall back to cloud.
               }
-            } catch {
-              // Ignore unreadable uid cache and fall back to cloud.
             }
           }
-        }
-        const remote = await pullState(u.uid).catch(() => null);
-        // Cloud data gets the same validation as local data before it's used.
-        const result = remote == null ? null : parseState(remote, initialState());
-        if (result && !result.ok && __DEV__) console.warn('[store] cloud data rejected:', result.reason);
-        if (result?.ok && result.state.user) {
-          const cloud = result.state;
-          const cloudProfile = result.state.user;
-          if (!localState.user) {
-            setState(cloud);
-          } else if (localState.user.id !== cloudProfile.id) {
-            // Both device data and account data exist from different profiles:
-            // ask the user before overwriting either side (F-1).
-            setPendingMerge({ uid: u.uid, cloud, local: localState });
+          const remote = await pullState(u.uid).catch(() => null);
+          // Cloud data gets the same validation as local data before it's used.
+          const result = remote == null ? null : parseState(remote, initialState());
+          if (result && !result.ok && __DEV__) console.warn('[store] cloud data rejected:', result.reason);
+          if (result?.ok && result.state.user) {
+            const cloud = result.state;
+            const cloudProfile = result.state.user;
+            if (!localState.user) {
+              setState(cloud);
+            } else if (localState.user.id !== cloudProfile.id) {
+              // Both device data and account data exist from different profiles:
+              // ask the user before overwriting either side (F-1).
+              setPendingMerge({ uid: u.uid, cloud, local: localState });
+            }
           }
+        } finally {
+          setAuthHydrating(false);
         }
       }),
     [],
@@ -267,6 +275,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       streak,
       level,
       cloudUser,
+      authHydrating,
       pendingMerge,
       resolveMerge: (choice) => {
         if (!pendingMerge) return;
@@ -426,7 +435,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setState(initialState());
       },
     };
-  }, [state, ready, cloudUser, pendingMerge, mutate, streak, level]);
+  }, [state, ready, cloudUser, authHydrating, pendingMerge, mutate, streak, level]);
 
   return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
 }
