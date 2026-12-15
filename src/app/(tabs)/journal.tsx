@@ -1,9 +1,9 @@
 import { useLocalSearchParams, router } from 'expo-router';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { LayoutAnimation, Pressable, View } from 'react-native';
 import { Field } from '../../components/Field';
 import { Icon } from '../../components/Icon';
-import { Button, Card, Chip, Screen, SectionHeader, T, tap } from '../../components/ui';
+import { Button, Card, Screen, SectionHeader, T, tap } from '../../components/ui';
 import { promptForDay } from '../../data/content';
 import { relativeDay } from '../../data/dates';
 import { useStore } from '../../data/store';
@@ -83,9 +83,13 @@ export default function Journal() {
   const [saved, setSaved] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
 
-  useEffect(() => {
+  // A new prompt passed in (e.g. "Reflect in journal" from a celebration)
+  // replaces the current one. Adjusted during render rather than in an effect.
+  const [promptParam, setPromptParam] = useState(params.prompt);
+  if (params.prompt !== promptParam) {
+    setPromptParam(params.prompt);
     if (params.prompt) setCustomPrompt(params.prompt);
-  }, [params.prompt]);
+  }
 
   const prompt = customPrompt ?? promptForDay(offset);
   const entries = state.journal.entries;

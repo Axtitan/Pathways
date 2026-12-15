@@ -73,11 +73,13 @@ export default function Path() {
     return () => clearTimeout(t);
   }, [currentIdx, pathway.id]);
 
-  const onViewable = useRef(
-    ({ viewableItems }: { viewableItems: { index?: number | null }[] }) => {
-      if (viewableItems[0]?.index != null) setVisible(viewableItems[0].index);
-    },
-  ).current;
+  // FlatList needs the same callback for its whole life, so keep the first one.
+  const [onViewable] = useState(
+    () =>
+      ({ viewableItems }: { viewableItems: { index?: number | null }[] }) => {
+        if (viewableItems[0]?.index != null) setVisible(viewableItems[0].index);
+      },
+  );
 
   const statusOf = (i: number) =>
     done.includes(steps[i].id) ? "done" : i === done.length ? "now" : "locked";

@@ -1,6 +1,6 @@
 import { goBack } from "../lib/nav";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { Animated, Easing, Platform, View } from "react-native";
 import { Confetti } from "../components/Confetti";
 import { Icon } from "../components/Icon";
@@ -8,7 +8,6 @@ import { Button, Chip, MAX_WIDTH, Patch, T, tap } from "../components/ui";
 import { badgeCatalog, confidenceBuilder } from "../data/content";
 import { pathwayById, useStore } from "../data/store";
 import { useTheme } from "../theme/ThemeProvider";
-import { alpha } from "../theme/tokens";
 
 const headlines: Record<string, string> = {
   strengths: "You know your strengths!",
@@ -46,7 +45,7 @@ export default function Celebrate() {
   }, [shownBadges, dropBadgeCelebrations]);
   const custom = pathway.id !== confidenceBuilder.id;
 
-  const pop = useRef(new Animated.Value(0)).current;
+  const [pop] = useState(() => new Animated.Value(0));
   useEffect(() => {
     tap("success");
     Animated.timing(pop, {

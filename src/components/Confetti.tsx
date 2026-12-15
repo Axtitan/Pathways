@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, useWindowDimensions, View } from 'react-native';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -6,11 +6,11 @@ import { useTheme } from '../theme/ThemeProvider';
 export function Confetti({ count = 42 }: { count?: number }) {
   const { colors, cat } = useTheme();
   const { width, height } = useWindowDimensions();
-  const progress = useRef(new Animated.Value(0)).current;
+  const [progress] = useState(() => new Animated.Value(0));
   const palette = [cat.coral, cat.sunshine, cat.teal, cat.lavender, cat.pink, colors.primary, cat.sky];
 
-  const pieces = useMemo(
-    () =>
+  // Random layout picked once, when the burst mounts.
+  const [pieces] = useState(() =>
       Array.from({ length: count }, (_, i) => ({
         x: Math.random() * width,
         drift: (Math.random() - 0.5) * 120,
@@ -20,8 +20,6 @@ export function Confetti({ count = 42 }: { count?: number }) {
         spin: (Math.random() > 0.5 ? 1 : -1) * (180 + Math.random() * 360),
         color: palette[i % palette.length],
       })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [count, width],
   );
 
   useEffect(() => {

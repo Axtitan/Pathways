@@ -1,6 +1,6 @@
 import { goBack } from '../lib/nav';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { AppleButton, GoogleButton, OrDivider } from '../components/AuthButtons';
 import { Field } from '../components/Field';
@@ -37,24 +37,27 @@ export default function SignIn() {
   const [appleBusy, setAppleBusy] = useState(false);
   const [oauthNote, setOauthNote] = useState<string | null>(null);
   const [verifyBusy, setVerifyBusy] = useState(false);
-  const [awaitingAuth, setAwaitingAuth] = useState(false);
+  // Each sign-in attempt gets a number; the routing effect handles each one once.
+  const [attempt, setAttempt] = useState(0);
+  const handledAttempt = useRef(0);
+  const awaitAuth = () => setAttempt((n) => n + 1);
 
   // Route only after `onAuthChange` finishes loading cloud state so returning
   // users aren't bounced to /welcome, new users reach /onboarding, and merge
   // or email-verification screens stay visible.
   useEffect(() => {
-    if (!awaitingAuth || !cloudUser || authHydrating) return;
-    setAwaitingAuth(false);
+    if (attempt === handledAttempt.current || !cloudUser || authHydrating) return;
+    handledAttempt.current = attempt;
     if (pendingMerge || !cloudUser.emailVerified) return;
     router.replace(state.user ? '/(tabs)/me' : '/onboarding');
-  }, [awaitingAuth, cloudUser, authHydrating, pendingMerge, state.user]);
+  }, [attempt, cloudUser, authHydrating, pendingMerge, state.user]);
 
   const google = async () => {
     setOauthNote(null);
     setGoogleBusy(true);
     try {
       await signInWithGoogle();
-      setAwaitingAuth(true);
+      awaitAuth();
     } catch (e) {
       setOauthNote(
         e instanceof GoogleNotReady
@@ -73,7 +76,7 @@ export default function SignIn() {
     setAppleBusy(true);
     try {
       await signInWithApple();
-      setAwaitingAuth(true);
+      awaitAuth();
     } catch (e) {
       const code = (e as { code?: string }).code ?? '';
       if (code === 'ERR_CANCELED' || code.includes('popup-closed')) {
@@ -106,7 +109,7 @@ export default function SignIn() {
         return;
       }
       await signIn(email.trim(), password);
-      setAwaitingAuth(true);
+      awaitAuth();
     } catch (e) {
       const code = (e as { code?: string }).code ?? '';
       setError(

@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from "expo-router";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import { Animated, Easing, Platform, View } from "react-native";
 import { Logo } from "../components/Logo";
 import { Button, Patch, Screen, T } from "../components/ui";
@@ -39,9 +39,9 @@ const FloatingPatch = memo(function FloatingPatch({
   counterSpin: Animated.AnimatedInterpolation<string>;
   active: boolean;
 }) {
-  const radial = useRef(new Animated.Value(0)).current;
-  const tangent = useRef(new Animated.Value(0)).current;
-  const wobble = useRef(new Animated.Value(0)).current;
+  const [radial] = useState(() => new Animated.Value(0));
+  const [tangent] = useState(() => new Animated.Value(0));
+  const [wobble] = useState(() => new Animated.Value(0));
   const native = Platform.OS !== "web";
 
   const rad = (angleDeg * Math.PI) / 180;
@@ -201,8 +201,8 @@ export default function Welcome() {
       return () => setIsFocused(false);
     }, []),
   );
-  const fade = useRef(new Animated.Value(0)).current;
-  const orbit = useRef(new Animated.Value(0)).current;
+  const [fade] = useState(() => new Animated.Value(0));
+  const [orbit] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     Animated.timing(fade, {

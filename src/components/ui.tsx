@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Animated,
   Platform,
@@ -98,7 +98,7 @@ export function Tappable({
   children: ReactNode;
   haptic?: boolean;
 }) {
-  const scale = useRef(new Animated.Value(1)).current;
+  const [scale] = useState(() => new Animated.Value(1));
   const to = (v: number) =>
     Animated.spring(scale, {
       toValue: v,
@@ -419,7 +419,7 @@ export function ProgressBar({
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useTheme();
-  const w = useRef(new Animated.Value(0)).current;
+  const [w] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(w, {
       toValue: Math.max(0, Math.min(1, value)),
@@ -479,7 +479,7 @@ export function ProgressRing({
   const { colors } = useTheme();
   const r = (size - thickness) / 2;
   const circ = 2 * Math.PI * r;
-  const anim = useRef(new Animated.Value(0)).current;
+  const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(anim, {
       toValue: Math.max(0, Math.min(1, value)),
@@ -539,7 +539,7 @@ export function Toggle({
   label: string;
 }) {
   const { colors } = useTheme();
-  const x = useRef(new Animated.Value(value ? 1 : 0)).current;
+  const [x] = useState(() => new Animated.Value(value ? 1 : 0));
   useEffect(() => {
     Animated.spring(x, {
       toValue: value ? 1 : 0,

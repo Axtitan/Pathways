@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 
 const messages = [
   'Your Daily Spark is ready ✨',
@@ -21,7 +22,7 @@ export async function syncDailyReminder(enabled: boolean, hour: number, minute: 
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('daily', {
       name: 'Daily reminders',
-      importance: Notifications.AndroidImportance.DEFAULT,
+      importance: AndroidImportance.DEFAULT,
     });
   }
   await Notifications.scheduleNotificationAsync({
