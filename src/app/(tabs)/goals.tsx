@@ -2,10 +2,8 @@ import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import {
   LayoutAnimation,
-  Platform,
   Pressable,
   TextInput,
-  UIManager,
   View,
 } from "react-native";
 import { Icon } from "../../components/Icon";
@@ -34,9 +32,6 @@ import { useStore } from "../../data/store";
 import { goalTypeMeta, type DraftMilestone, type Goal } from "../../data/types";
 import { useTheme } from "../../theme/ThemeProvider";
 import { alpha, fonts } from "../../theme/tokens";
-
-if (Platform.OS === "android")
-  UIManager.setLayoutAnimationEnabledExperimental?.(true);
 
 const pctOf = (g: Goal) =>
   g.milestones.length

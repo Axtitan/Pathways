@@ -52,9 +52,12 @@ export default function Me() {
         <SettingsButton />
       </View>
 
-      <SectionHeader title="Patches" action={`${state.badges.length} of ${badgeCatalog.length} earned`} />
+      <SectionHeader title="Patches" action="View all" onAction={() => router.push('/patches')} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 18 }}>
-        {badgeCatalog.map((b) => {
+        {[...badgeCatalog]
+          .sort((a, b) => Number(state.badges.includes(b.id)) - Number(state.badges.includes(a.id)))
+          .slice(0, 8)
+          .map((b) => {
           const earned = state.badges.includes(b.id);
           const c = cat[b.color];
           return (
@@ -69,11 +72,6 @@ export default function Me() {
               <T v="caption" c={earned ? 'text' : 'muted'} center numberOfLines={2}>
                 {b.title}
               </T>
-              {!earned ? (
-                <T v="caption" c="muted" center numberOfLines={2} style={{ fontSize: 10, lineHeight: 13 }}>
-                  {b.hint}
-                </T>
-              ) : null}
             </View>
           );
         })}

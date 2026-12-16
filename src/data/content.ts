@@ -203,11 +203,19 @@ export function levelFor(xp: number) {
 
 export const badgeCatalog: { id: string; title: string; icon: string; color: CategoryColor; hint: string }[] = [
   { id: 'first-spark', title: 'First Spark', icon: 'sparkle', color: 'sunshine', hint: 'Open your first Daily Spark' },
+  { id: 'spark-7', title: 'Spark Keeper', icon: 'sun', color: 'sunshine', hint: 'Read Daily Sparks on 7 days' },
+  { id: 'spark-collector', title: 'Curator', icon: 'bookmark', color: 'pink', hint: 'Save 3 Daily Sparks' },
   { id: 'streak-3', title: '3-Day Streak', icon: 'flame', color: 'coral', hint: 'Show up 3 days in a row' },
   { id: 'streak-7', title: '7-Day Streak', icon: 'flame', color: 'coral', hint: 'Show up 7 days in a row' },
+  { id: 'streak-14', title: 'Two-Week Flame', icon: 'flame', color: 'coral', hint: 'Show up 14 days in a row' },
+  { id: 'streak-30', title: 'Unstoppable', icon: 'star', color: 'sunshine', hint: 'Show up 30 days in a row' },
   { id: 'goal-setter', title: 'Goal Setter', icon: 'target', color: 'sky', hint: 'Create your first goal' },
+  { id: 'milestone-5', title: 'Step by Step', icon: 'check', color: 'teal', hint: 'Check off 5 goal checkpoints' },
   { id: 'goal-getter', title: 'Goal Getter', icon: 'trophy', color: 'teal', hint: 'Complete a goal' },
   { id: 'first-entry', title: 'Deep Thinker', icon: 'book', color: 'lavender', hint: 'Write your first journal entry' },
+  { id: 'journal-5', title: 'Storyteller', icon: 'pencil', color: 'lavender', hint: 'Write 5 journal entries' },
   { id: 'brave-voice', title: 'Brave Voice', icon: 'megaphone', color: 'coral', hint: 'Complete "Speak up"' },
   { id: 'pathway-done', title: 'Confident', icon: 'award', color: 'pink', hint: 'Finish Confidence Builder' },
+  { id: 'custom-path', title: 'Pathmaker', icon: 'route', color: 'sky', hint: 'Design your own pathway' },
+  { id: 'level-3', title: 'Trailblazer', icon: 'zap', color: 'lavender', hint: 'Reach Level 3 (250 XP)' },
 ];

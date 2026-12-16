@@ -92,6 +92,7 @@ function Navigator() {
         <Stack.Screen name="privacy" options={{ presentation: 'modal' }} />
         {/* A regular push, so iOS gives the swipe-from-the-edge back gesture. */}
         <Stack.Screen name="settings" options={{ animation: 'slide_from_right', gestureEnabled: true }} />
+        <Stack.Screen name="patches" options={{ animation: 'slide_from_right', gestureEnabled: true }} />
       </Stack>
       <CelebrationWatcher enabled={splashDone} />
       {splashDone ? null : <SplashAnimation onDone={finishSplash} />}

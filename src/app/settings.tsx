@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { Children, Fragment, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, LayoutAnimation, Platform, Pressable, Share, View } from 'react-native';
+import { Animated, Easing, LayoutAnimation, Platform, Pressable, ScrollView, Share, View } from 'react-native';
 import { Field } from '../components/Field';
 import { Icon, type IconName } from '../components/Icon';
 import { Sheet } from '../components/Sheet';
@@ -221,7 +221,13 @@ export default function Settings() {
             right={<Toggle label="Daily reminder" value={settings.reminders} onChange={setReminders} />}
           />
           {settings.reminders ? (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 12, paddingBottom: 12, paddingLeft: 62 }} accessibilityRole="radiogroup" accessibilityLabel="Reminder time">
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ flexDirection: 'row', gap: 8, paddingLeft: 62, paddingRight: 12, paddingBottom: 12 }}
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Reminder time"
+            >
               {REMINDER_TIMES.map(([h, m]) => (
                 <Choice
                   key={`${h}:${m}`}
@@ -230,7 +236,7 @@ export default function Settings() {
                   onPress={() => setSettings({ reminderHour: h, reminderMinute: m })}
                 />
               ))}
-            </View>
+            </ScrollView>
           ) : null}
         </View>
       </Group>

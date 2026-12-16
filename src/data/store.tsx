@@ -104,14 +104,23 @@ function evaluateBadges(s: AppState): string[] {
   const earned = new Set(s.badges);
   const streak = streakFrom(s.activityDays);
   const pw = s.pathways.find((p) => p.id === confidenceBuilder.id);
+  const doneMilestones = s.goals.reduce((sum, g) => sum + g.milestones.filter((m) => m.done).length, 0);
   if (s.sparkReads.length > 0) earned.add('first-spark');
+  if (s.sparkReads.length >= 7) earned.add('spark-7');
+  if (s.reactions.saved.length >= 3) earned.add('spark-collector');
   if (streak >= 3) earned.add('streak-3');
   if (streak >= 7) earned.add('streak-7');
+  if (streak >= 14) earned.add('streak-14');
+  if (streak >= 30) earned.add('streak-30');
   if (s.goals.length > 0) earned.add('goal-setter');
+  if (doneMilestones >= 5) earned.add('milestone-5');
   if (s.goals.some((g) => g.completedAt)) earned.add('goal-getter');
   if (s.journal.entries.length > 0) earned.add('first-entry');
+  if (s.journal.entries.length >= 5) earned.add('journal-5');
   if (pw?.completedSteps.includes('speak-up')) earned.add('brave-voice');
   if (pw && pw.completedSteps.length === confidenceBuilder.steps.length) earned.add('pathway-done');
+  if (s.customPathways.length > 0) earned.add('custom-path');
+  if (levelFor(s.xp).level >= 3) earned.add('level-3');
   return [...earned];
 }
 

@@ -77,16 +77,30 @@ const KEPT_BY: Record<Trigger, string> = {
 const EARNED_BY: Record<string, string> = {
   "first-spark":
     "You opened your first Daily Spark. Small sparks start big things.",
+  "spark-7":
+    "Seven days of Daily Sparks. You’re building a bright daily habit.",
+  "spark-collector":
+    "You saved three Daily Sparks to come back to when you need them.",
   "streak-3": "Three days in a row. The habit is forming.",
   "streak-7": "A full week without missing a day.",
+  "streak-14": "Two full weeks of showing up for yourself.",
+  "streak-30": "Thirty days in a row. That kind of consistency changes everything.",
   "goal-setter":
     "You set your first goal. Naming it is the first step to getting it.",
+  "milestone-5":
+    "Five checkpoints ticked off. Big goals are just small steps stacked up.",
   "goal-getter": "You finished a goal. That is proof you follow through.",
   "first-entry":
     "You wrote your first journal entry. Putting feelings into words is a real skill.",
+  "journal-5":
+    "Five journal entries written. You’re getting clearer on who you are.",
   "brave-voice": "You completed Speak up. That took real nerve.",
   "pathway-done":
     "You finished Confidence Builder. Look how far you have come.",
+  "custom-path":
+    "You designed your own pathway. You’re charting your own course.",
+  "level-3":
+    "You reached Level 3 — Trailblazer. Keep that momentum going.",
 };
 
 /** Plays an entrance once, or jumps to the end when Reduce Motion is on. */
@@ -615,7 +629,7 @@ function BadgeMoment({ id }: { id: string }) {
             variant="ghost"
             onPress={() => {
               goBack("/");
-              router.navigate("/(tabs)/me");
+              router.push("/patches");
             }}
           />
         </>
