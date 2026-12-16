@@ -328,7 +328,7 @@ function Frame({
 
 export default function Onboarding() {
   const { colors, cat } = useTheme();
-  const { completeOnboarding, setSettings } = useStore();
+  const { completeOnboarding, setSettings, cloudUser } = useStore();
   const { signInWithGoogle } = useGoogleAuth();
 
   const [index, setIndex] = useState(0);
@@ -656,9 +656,11 @@ export default function Onboarding() {
           </View>
         );
       case "plan":
-        return <Button label="Continue" onPress={next} />;
+        return <Button label="Continue" onPress={cloudUser ? enter : next} />;
       case "save":
-        return (
+        return cloudUser ? (
+          <Button label="Start my path" onPress={enter} />
+        ) : (
           <View style={{ gap: 10 }}>
             <GoogleButton onPress={withGoogle} busy={googleBusy} />
             <EmailButton onPress={withEmail} />

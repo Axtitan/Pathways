@@ -113,7 +113,9 @@ export class RequiresRecentLogin extends Error {
 export async function signInWithGoogle() {
   const fb = getFirebase();
   if (!fb || Platform.OS !== 'web') throw new GoogleNotReady();
-  return (await signInWithPopup(fb.auth, new GoogleAuthProvider())).user;
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  return (await signInWithPopup(fb.auth, provider)).user;
 }
 
 /** Native/web Google sign-in from an OAuth ID token (e.g. `expo-auth-session`). */

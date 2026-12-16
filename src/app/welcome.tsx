@@ -4,6 +4,7 @@ import { Animated, Easing, Platform, View } from "react-native";
 import { Logo } from "../components/Logo";
 import { Button, Patch, Screen, T } from "../components/ui";
 import { type IconName } from "../components/Icon";
+import { useStore } from "../data/store";
 import { useTheme } from "../theme/ThemeProvider";
 import { alpha } from "../theme/tokens";
 
@@ -194,6 +195,7 @@ const FloatingPatch = memo(function FloatingPatch({
 
 export default function Welcome() {
   const { colors, cat, mode } = useTheme();
+  const { state } = useStore();
   const [isFocused, setIsFocused] = useState(true);
   useFocusEffect(
     useCallback(() => {
@@ -201,6 +203,11 @@ export default function Welcome() {
       return () => setIsFocused(false);
     }, []),
   );
+  useEffect(() => {
+    if (isFocused && state.user) {
+      router.replace("/(tabs)");
+    }
+  }, [isFocused, state.user]);
   const [fade] = useState(() => new Animated.Value(0));
   const [orbit] = useState(() => new Animated.Value(0));
 

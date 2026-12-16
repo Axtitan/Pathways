@@ -56,6 +56,8 @@ export function useGoogleAuth() {
 
     try {
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      // Clear any cached native Google session so the account picker always lets the user choose/switch accounts.
+      await GoogleSignin.signOut().catch(() => {});
       const res = await GoogleSignin.signIn();
 
       if (isCancelledResponse(res)) {

@@ -17,6 +17,7 @@ import {
   resetPassword,
   signIn,
   signInWithApple,
+  signOut,
   signUp,
 } from '../lib/cloud';
 import { useGoogleAuth } from '../lib/useGoogleAuth';
@@ -40,6 +41,7 @@ export default function SignIn() {
   // Each sign-in attempt gets a number; the routing effect handles each one once.
   const [attempt, setAttempt] = useState(0);
   const handledAttempt = useRef(0);
+  const hadUserOnMount = useRef(Boolean(state.user));
   const awaitAuth = () => setAttempt((n) => n + 1);
 
   // Route only after `onAuthChange` finishes loading cloud state so returning
@@ -49,13 +51,15 @@ export default function SignIn() {
     if (attempt === handledAttempt.current || !cloudUser || authHydrating) return;
     handledAttempt.current = attempt;
     if (pendingMerge || !cloudUser.emailVerified) return;
+    if (router.canDismiss()) router.dismissAll();
     router.replace(state.user ? '/(tabs)/me' : '/onboarding');
   }, [attempt, cloudUser, authHydrating, pendingMerge, state.user]);
 
-  const google = async () => {
+  const google = async (signOutFirst = false) => {
     setOauthNote(null);
     setGoogleBusy(true);
     try {
+      if (signOutFirst) await signOut().catch(() => {});
       await signInWithGoogle();
       awaitAuth();
     } catch (e) {
@@ -160,11 +164,29 @@ export default function SignIn() {
     router.replace('/(tabs)/me');
   };
 
+  const finishSignedIn = () => {
+    if (state.user && hadUserOnMount.current) {
+      goBack('/(tabs)/me');
+      return;
+    }
+    if (router.canDismiss()) router.dismissAll();
+    router.replace(state.user ? '/(tabs)/me' : '/onboarding');
+  };
+
+  const close = () => {
+    if (state.user && !hadUserOnMount.current) {
+      if (router.canDismiss()) router.dismissAll();
+      router.replace('/(tabs)/me');
+      return;
+    }
+    goBack('/(tabs)/me');
+  };
+
   const showApple = Platform.OS === 'ios' || Platform.OS === 'web';
 
   return (
     <Screen>
-      <IconButton icon="x" label="Close" onPress={() => goBack('/(tabs)/me')} />
+      <IconButton icon="x" label="Close" onPress={close} />
       <View style={{ alignItems: 'center', gap: 12 }}>
         <Logo size={72} />
         <T v="display" center accessibilityRole="header">
@@ -217,12 +239,24 @@ export default function SignIn() {
               <Button label="Resend link" variant="secondary" icon={null} disabled={verifyBusy} onPress={resendVerify} />
             </Card>
           ) : null}
-          <Button label="Done" icon={null} onPress={() => goBack('/(tabs)/me')} />
+          <Button
+            label={authHydrating ? 'One sec…' : state.user ? 'Done' : 'Continue setup'}
+            icon={null}
+            disabled={authHydrating}
+            onPress={finishSignedIn}
+          />
+          <GoogleButton label="Switch Google account" onPress={() => google(true)} busy={googleBusy} />
+          <Button
+            label="Sign out"
+            variant="secondary"
+            icon="logout"
+            onPress={() => signOut().catch(() => {})}
+          />
         </>
       ) : (
         <>
           <View style={{ gap: 10 }}>
-            <GoogleButton onPress={google} busy={googleBusy} />
+            <GoogleButton onPress={() => google()} busy={googleBusy} />
             {showApple ? <AppleButton onPress={apple} busy={appleBusy} /> : null}
           </View>
           {oauthNote ? (
@@ -245,7 +279,7 @@ export default function SignIn() {
             </Card>
           ) : (
             <>
-              {mode === 'reset' ? null : (
+              {mode === 'reset' || !state.user ? null : (
                 <Segmented
                   options={[
                     { key: 'signin', label: 'Sign in' },
@@ -313,6 +347,20 @@ export default function SignIn() {
                   {mode === 'reset' ? 'Back to sign in' : 'Forgot password?'}
                 </T>
               </Tappable>
+              {!state.user && mode !== 'reset' ? (
+                <Tappable
+                  onPress={() => {
+                    if (router.canDismiss()) router.dismissAll();
+                    router.replace('/onboarding');
+                  }}
+                  accessibilityLabel="New here? Get started"
+                  style={{ alignSelf: 'center', paddingVertical: 6 }}
+                >
+                  <T v="label" c="muted">
+                    New here? <T v="label" color={cat.sky}>Get started</T>
+                  </T>
+                </Tappable>
+              ) : null}
               <T v="caption" c="muted" center>
                 We only use your email to sign you in. Ages 13+.
               </T>
